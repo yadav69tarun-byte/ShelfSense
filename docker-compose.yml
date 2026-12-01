@@ -1,0 +1,25 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: shelvesense-db
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: shelvesense_db
+      POSTGRES_USER: shelvesense
+      POSTGRES_PASSWORD: shelvesense_dev_password
+
+    ports:
+      - "5433:5432"
+
+    volumes:
+      - shelvesense_postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shelvesense -d shelvesense_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  shelvesense_postgres_data:
