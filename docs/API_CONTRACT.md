@@ -432,6 +432,13 @@ Only active and non-expired listings should appear in the default marketplace re
 | POST | /orders/{id}/cancel | Buyer cancels pending order |
 | POST | /orders/{id}/complete | Mark accepted order completed |
 
+All routes are under `/api`. Buyers and sellers can view their own orders with
+`GET /api/orders?view=BUYER|SELLER|ALL&page=0&size=20`; page size is limited to
+100. `ALL` returns every order visible to the authenticated business, according
+to its buyer/seller capabilities. Order details are visible only to the buyer
+or seller business. A buyer can only create orders, and a seller can only
+manage orders received by that seller.
+
 ## Place order request
 
 ```json
@@ -454,7 +461,9 @@ Only active and non-expired listings should appear in the default marketplace re
   "data": {
     "id": "UUID",
     "buyerBusinessId": "UUID",
+    "buyerBusinessName": "Buyer Business",
     "sellerBusinessId": "UUID",
+    "sellerBusinessName": "Seller Business",
     "totalAmount": 550.00,
     "status": "PENDING",
     "items": [
@@ -466,10 +475,26 @@ Only active and non-expired listings should appear in the default marketplace re
         "subtotal": 550.00
       }
     ],
-    "createdAt": "2026-12-02T10:00:00Z"
+    "history": [
+      {
+        "fromStatus": null,
+        "toStatus": "PENDING",
+        "actorBusinessId": "UUID",
+        "note": null,
+        "createdAt": "2026-12-02T10:00:00Z"
+      }
+    ],
+    "createdAt": "2026-12-02T10:00:00Z",
+    "updatedAt": "2026-12-02T10:00:00Z"
   }
 }
 ```
+
+The server snapshots the listing's product name, unit price, line subtotal and
+order total when the order is placed. Monetary line totals are rounded to two
+decimal places. One order may contain multiple listings, but they must belong
+to the same seller; mixed-seller orders are rejected. Each listing may appear
+only once in an order.
 
 ## Accept order request
 
@@ -488,6 +513,10 @@ The backend must:
 8. Save all changes within one database transaction.
 
 If any item cannot be fulfilled, the entire acceptance must fail without partially deducting stock.
+Inventory rows are locked in deterministic order while acceptance rechecks stock.
+Accepted quantities reduce both inventory and listing quantity. A sold-out
+listing is set to quantity zero and status `SOLD_OUT`; Flyway V5 permits zero
+quantity for this terminal listing state.
 
 ## Reject order request
 
