@@ -7,12 +7,25 @@
 - Phase 6 integration: [PR #5](https://github.com/yadav69tarun-byte/ShelfSense/pull/5),
   merged on 2026-12-02.
 - `main` at verification: `a572bae79e10284763c13283dbb2d7f37d4cdae9`.
+- Handover documentation branch: `docs/project-handover`, commit
+  `a6806505a3c822bb0ab6a2d7658efdb68e5747e8` (pushed; not yet merged).
 - Flyway migrations V1-V6 are present and tested with PostgreSQL 16.
 - Phase 6 validation: backend 20 tests passed; frontend TypeScript/Vite build
   passed; Docker Compose end-to-end seller/buyer smoke flow passed in the
   existing local environment.
-- No production deployment, external security review, or fresh-clone verification
-  was completed as part of this handover.
+- Fresh-clone verification completed from the pushed handover branch in
+  `C:\Users\yadav\Documents\ShelfSense-handover-verify` using isolated Compose
+  project `shelvesense-handover`. PostgreSQL started healthy, Flyway applied
+  V1-V6, Hibernate initialized, and the documented UI flow registered seller
+  and buyer businesses, created stock and a listing, placed and accepted an
+  order, deducted inventory from 20 to 16 only on acceptance, and updated the
+  dashboard to 16 units and INR 32.00 in sales.
+- No production deployment or external security review was completed as part
+  of this handover.
+
+The fresh-clone smoke-test database and uploads are retained in the isolated
+`shelvesense-handover_*` named volumes. The pre-existing local volumes were
+preserved.
 
 The Phase 6 PR had no GitHub check runs or commit statuses reported when checked.
 The branch was merged by the repository owner. A successful local test run is
