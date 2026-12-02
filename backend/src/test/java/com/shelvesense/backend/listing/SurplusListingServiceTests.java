@@ -98,7 +98,7 @@ class SurplusListingServiceTests {
         when(listings.sumAvailableActiveQuantity(inventoryId, LocalDate.now(), ListingStatus.ACTIVE, null))
                 .thenReturn(BigDecimal.ZERO);
         var response = service.create(
-                new CreateListingRequest(inventoryId, new BigDecimal("25"), new BigDecimal("80.00"), "EXCESS_STOCK"),
+                new CreateListingRequest(inventoryId, new BigDecimal("25"), new BigDecimal("80.00"), "EXCESS_STOCK", null),
                 user
         );
 
@@ -117,7 +117,7 @@ class SurplusListingServiceTests {
                 .thenReturn(new BigDecimal("80.000"));
 
         assertThatThrownBy(() -> service.create(
-                new CreateListingRequest(inventoryId, new BigDecimal("20.001"), new BigDecimal("80.00"), "EXCESS_STOCK"),
+                new CreateListingRequest(inventoryId, new BigDecimal("20.001"), new BigDecimal("80.00"), "EXCESS_STOCK", null),
                 user
         ))
                 .isInstanceOf(ApiException.class)
@@ -130,7 +130,7 @@ class SurplusListingServiceTests {
         when(business.isCanSell()).thenReturn(false);
 
         assertThatThrownBy(() -> service.create(
-                new CreateListingRequest(inventoryId, new BigDecimal("10"), new BigDecimal("80.00"), "EXCESS_STOCK"),
+                new CreateListingRequest(inventoryId, new BigDecimal("10"), new BigDecimal("80.00"), "EXCESS_STOCK", null),
                 user
         ))
                 .isInstanceOf(ApiException.class)

@@ -84,6 +84,18 @@ public class SurplusListingService {
         );
     }
 
+    @Transactional(readOnly = true)
+    public PageResponse<SurplusListingResponse> mine(User user, int page, int size) {
+        Business seller = requireSeller(business(user));
+        return PageResponse.from(
+                listings.findBySellerBusiness_Id(
+                        seller.getId(),
+                        PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "updatedAt").and(Sort.by("id")))
+                ),
+                this::toResponse
+        );
+    }
+
     @Transactional
     public SurplusListingResponse get(UUID id, User user) {
         SurplusListing listing = listings.findById(id)
@@ -117,6 +129,7 @@ public class SurplusListingService {
         listing.setQuantityAvailable(request.quantityAvailable());
         applyPricing(listing, item.getUnitPrice(), request.discountedPrice());
         listing.setReason(request.reason());
+        listing.setImageUrl(request.imageUrl());
         listing.setExpiryDate(item.getExpiryDate());
         listing.setStatus(ListingStatus.ACTIVE);
         return toResponse(listings.save(listing));
@@ -139,6 +152,9 @@ public class SurplusListingService {
         listing.setQuantityAvailable(request.quantityAvailable());
         applyPricing(listing, item.getUnitPrice(), request.discountedPrice());
         listing.setReason(request.reason());
+        if (request.imageUrl() != null) {
+            listing.setImageUrl(request.imageUrl());
+        }
         listing.setExpiryDate(item.getExpiryDate());
         return toResponse(listing);
     }
@@ -310,6 +326,7 @@ public class SurplusListingService {
                 listing.getDiscountedPrice(),
                 listing.getDiscountPercentage(),
                 listing.getReason(),
+                listing.getImageUrl(),
                 listing.getExpiryDate(),
                 listing.getStatus(),
                 listing.getCreatedAt(),

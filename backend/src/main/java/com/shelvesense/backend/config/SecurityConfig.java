@@ -42,6 +42,7 @@ public class SecurityConfig {
                         .requestMatchers("/", "/api/health", "/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/businesses/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/businesses/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

@@ -367,6 +367,7 @@ Inventory status is calculated per batch from its quantity: `OUT_OF_STOCK` at ze
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | /api/listings | Browse active listings |
+| GET | /api/listings/mine | Get the authenticated seller's listings |
 | GET | /api/listings/{id} | Get listing details |
 | POST | /api/listings | Create listing |
 | PUT | /api/listings/{id} | Update listing |
@@ -380,7 +381,8 @@ Inventory status is calculated per batch from its quantity: `OUT_OF_STOCK` at ze
   "inventoryItemId": "UUID",
   "quantityAvailable": 50,
   "discountedPrice": 55,
-  "reason": "EXCESS_STOCK"
+  "reason": "EXCESS_STOCK",
+  "imageUrl": "https://example.com/uploads/uuid.png"
 }
 ```
 
@@ -419,6 +421,8 @@ Supported filters:
 | size | Page size |
 
 Only active and non-expired listings should appear in the default marketplace results.
+`GET /api/listings/mine?page=0&size=20` is authenticated and seller-only; it includes
+paused and historical listings so the owner can manage or reactivate eligible listings.
 
 # 10. Order APIs
 
@@ -579,10 +583,10 @@ The backend must use database transactions and appropriate row-level locking or 
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | /dashboard/summary | Dashboard statistics |
-| GET | /dashboard/recent-orders | Recent orders |
-| GET | /dashboard/inventory-summary | Inventory overview |
-| GET | /dashboard/listing-summary | Listing overview |
+| GET | /api/dashboard/summary | Dashboard statistics |
+| GET | /api/dashboard/recent-orders | Recent orders |
+| GET | /api/dashboard/inventory-summary | Inventory overview |
+| GET | /api/dashboard/listing-summary | Listing overview |
 
 Example summary response:
 
@@ -603,12 +607,16 @@ Example summary response:
 ```
 
 Dashboard statistics must be calculated from database records belonging to the authenticated business.
+The summary includes product and inventory totals, low-stock indicators, active and expired listings,
+pending/accepted/completed and active order counts, and accepted/completed sales and purchase totals.
+`recent-orders` is paginated with `page` (starting at 0) and `size` (1–100). The inventory and listing
+summary endpoints expose the corresponding per-business breakdowns.
 
 # 12. Image Upload API
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| POST | /uploads/images | Upload product or business image |
+| POST | /api/uploads/images | Upload product or listing image |
 
 Request:
 - Content-Type: `multipart/form-data`
@@ -620,15 +628,19 @@ Response:
 {
   "success": true,
   "message": "Image uploaded successfully",
-  "data": {
-    "imageUrl": "https://example.com/uploads/image123.jpg"
-  }
+  "data": { "imageUrl": "https://example.com/uploads/uuid.png" }
 }
 ```
 
-The backend must validate file type and size. Allow only suitable image formats such as JPEG, PNG and WebP.
+Only authenticated users can upload images. The `file` part accepts valid JPEG or PNG content with a
+matching MIME type and `.jpg`, `.jpeg` or `.png` filename extension. The server enforces the configured
+maximum upload size, decodes the image, generates a unique filename, and returns a public URL; the
+provided filename is never used for storage. Uploaded images are served under `/uploads/**`.
+Product and listing create/update requests may store the returned URL in `imageUrl`. The Flyway V6
+migration adds listing image persistence without changing V1–V5.
 
-For local development, local file storage is acceptable. A production deployment should use object storage.
+Local development uses configurable filesystem storage. The storage interface can be replaced by
+object storage for production; filesystem paths are never included in API responses.
 
 # 13. Standard API Response Format
 

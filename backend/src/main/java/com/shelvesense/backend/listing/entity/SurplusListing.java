@@ -48,6 +48,9 @@ public class SurplusListing {
     @Column(nullable = false, length = 100)
     private String reason;
 
+    @Column(name = "image_url", length = 1000)
+    private String imageUrl;
+
     private LocalDate expiryDate;
 
     @Enumerated(EnumType.STRING)
@@ -86,6 +89,8 @@ public class SurplusListing {
     public void setDiscountPercentage(BigDecimal value) { discountPercentage = value; }
     public String getReason() { return reason; }
     public void setReason(String value) { reason = value.strip(); }
+    public String getImageUrl() { return imageUrl; }
+    public void setImageUrl(String value) { imageUrl = value; }
     public LocalDate getExpiryDate() { return expiryDate; }
     public void setExpiryDate(LocalDate value) { expiryDate = value; }
     public ListingStatus getStatus() { return status; }
