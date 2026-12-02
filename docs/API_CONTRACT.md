@@ -322,6 +322,8 @@ Product creation request:
 
 Product creation and editing must be restricted to authorized users. Product ownership and business associations must be validated where applicable.
 
+Products are shared catalog records identified by a case-insensitive, globally unique SKU. The business that creates a product owns its catalog details and is the only business allowed to update them. Browsing and referencing a product from another business's inventory does not transfer ownership.
+
 # 8. Inventory APIs
 
 | Method | Endpoint | Purpose |
@@ -355,6 +357,10 @@ The backend must:
 - Validate quantity and price.
 - Calculate stock status.
 - Prevent users from modifying another business's inventory.
+
+The `product` object uses the Product creation fields shown above. When its SKU already exists, inventory references that shared catalog record without changing its details; otherwise, the request creates a product owned by the logged-in business. A batch is unique for each business and product, ignoring batch-number case.
+
+Inventory status is calculated per batch from its quantity: `OUT_OF_STOCK` at zero, `LOW_STOCK` above zero through 10 units, and `ACTIVE` above 10 units. Expiry dates are retained on the batch and do not alter this quantity-based status.
 
 # 9. Surplus Marketplace APIs
 
