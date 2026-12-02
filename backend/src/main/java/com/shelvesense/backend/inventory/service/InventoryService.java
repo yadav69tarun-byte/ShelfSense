@@ -7,6 +7,8 @@ import com.shelvesense.backend.inventory.dto.InventoryRequest;
 import com.shelvesense.backend.inventory.dto.InventoryResponse;
 import com.shelvesense.backend.inventory.entity.InventoryItem;
 import com.shelvesense.backend.inventory.repository.InventoryRepository;
+import com.shelvesense.backend.listing.entity.ListingStatus;
+import com.shelvesense.backend.listing.repository.SurplusListingRepository;
 import com.shelvesense.backend.product.entity.Product;
 import com.shelvesense.backend.product.service.ProductService;
 import com.shelvesense.backend.user.entity.User;
@@ -16,16 +18,22 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Service
 public class InventoryService {
     private final InventoryRepository inventory;
     private final ProductService products;
+    private final SurplusListingRepository listings;
 
-    public InventoryService(InventoryRepository inventory, ProductService products) {
+    public InventoryService(InventoryRepository inventory,
+                            ProductService products,
+                            SurplusListingRepository listings) {
         this.inventory = inventory;
         this.products = products;
+        this.listings = listings;
     }
 
     @Transactional(readOnly = true)
@@ -60,8 +68,17 @@ public class InventoryService {
 
     @Transactional
     public InventoryResponse update(UUID id, InventoryRequest request, User user) {
-        InventoryItem item = ownedItem(id, user);
+        InventoryItem item = ownedItemForUpdate(id, user);
         Product product = products.resolveForInventory(request.product(), user);
+        if (listings.existsByInventoryItemId(id) && !item.getProduct().getId().equals(product.getId())) {
+            throw new ApiException(HttpStatus.CONFLICT, "Inventory product cannot change while listings reference it");
+        }
+        BigDecimal activeListingQuantity = listings.sumAvailableActiveQuantity(
+                id, LocalDate.now(), ListingStatus.ACTIVE, null
+        );
+        if (activeListingQuantity != null && request.quantity().compareTo(activeListingQuantity) < 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "Inventory quantity cannot be lower than active listing quantities");
+        }
         if (inventory.existsByBusinessIdAndProductIdAndBatchNumberIgnoreCaseAndIdNot(
                 item.getBusiness().getId(), product.getId(), request.batchNumber().strip(), id)) {
             throw new ApiException(HttpStatus.CONFLICT, "This product batch is already in inventory");
@@ -74,12 +91,22 @@ public class InventoryService {
 
     @Transactional
     public void delete(UUID id, User user) {
-        inventory.delete(ownedItem(id, user));
+        InventoryItem item = ownedItemForUpdate(id, user);
+        if (listings.existsByInventoryItemId(id)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Inventory cannot be deleted while listings reference it");
+        }
+        inventory.delete(item);
     }
 
     private InventoryItem ownedItem(UUID id, User user) {
         Business business = products.requireSeller(user);
         return inventory.findByIdAndBusinessId(id, business.getId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Inventory item not found"));
+    }
+
+    private InventoryItem ownedItemForUpdate(UUID id, User user) {
+        Business business = products.requireSeller(user);
+        return inventory.findByIdAndBusinessIdForUpdate(id, business.getId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Inventory item not found"));
     }
 
