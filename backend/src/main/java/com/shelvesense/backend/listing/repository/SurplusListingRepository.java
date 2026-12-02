@@ -19,6 +19,9 @@ public interface SurplusListingRepository extends JpaRepository<SurplusListing, 
     boolean existsByInventoryItemId(UUID inventoryItemId);
 
     @EntityGraph(attributePaths = {"inventoryItem", "inventoryItem.product", "sellerBusiness"})
+    Page<SurplusListing> findBySellerBusiness_Id(UUID sellerBusinessId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"inventoryItem", "inventoryItem.product", "sellerBusiness"})
     @Query("select listing from SurplusListing listing where listing.id in :ids")
     List<SurplusListing> findAllByIdInWithDetails(@Param("ids") Collection<UUID> ids);
 

@@ -1,25 +1,55 @@
 services:
   postgres:
     image: postgres:16
-    container_name: shelvesense-db
     restart: unless-stopped
-
     environment:
-      POSTGRES_DB: shelvesense_db
-      POSTGRES_USER: shelvesense
-      POSTGRES_PASSWORD: shelvesense_dev_password
-
+      POSTGRES_DB: ${POSTGRES_DB:-shelvesense_db}
+      POSTGRES_USER: ${POSTGRES_USER:-shelvesense}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shelvesense_dev_password}
     ports:
-      - "5433:5432"
-
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
       - shelvesense_postgres_data:/var/lib/postgresql/data
-
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U shelvesense -d shelvesense_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-shelvesense} -d ${POSTGRES_DB:-shelvesense_db}"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-shelvesense_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-shelvesense}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-shelvesense_dev_password}
+      JWT_SECRET: ${JWT_SECRET:-local-development-only-secret-change-before-deploying-32-bytes-minimum}
+      APP_CORS_ALLOWED_ORIGINS: http://localhost:5173
+      UPLOADS_DIRECTORY: /app/uploads
+      UPLOADS_PUBLIC_BASE_URL: http://localhost:8080/uploads
+      UPLOADS_MAX_FILE_SIZE: ${UPLOADS_MAX_FILE_SIZE:-5MB}
+      UPLOADS_MAX_REQUEST_SIZE: ${UPLOADS_MAX_REQUEST_SIZE:-6MB}
+    ports:
+      - "8080:8080"
+    volumes:
+      - shelvesense_uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: frontend
+      dockerfile: Dockerfile
+    environment:
+      VITE_API_PROXY_TARGET: http://backend:8080
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
 
 volumes:
   shelvesense_postgres_data:
+  shelvesense_uploads:

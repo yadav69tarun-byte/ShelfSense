@@ -21,6 +21,7 @@ public record SurplusListingResponse(
         BigDecimal discountedPrice,
         BigDecimal discountPercentage,
         String reason,
+        String imageUrl,
         LocalDate expiryDate,
         ListingStatus status,
         Instant createdAt,

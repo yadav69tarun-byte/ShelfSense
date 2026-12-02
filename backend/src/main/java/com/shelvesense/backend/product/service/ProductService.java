@@ -9,12 +9,16 @@ import com.shelvesense.backend.product.dto.ProductResponse;
 import com.shelvesense.backend.product.entity.Product;
 import com.shelvesense.backend.product.repository.ProductRepository;
 import com.shelvesense.backend.user.entity.User;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -30,8 +34,27 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public PageResponse<ProductResponse> list(String query, String category, int page, int size, String sort) {
+        String normalizedQuery = blank(query);
+        String normalizedCategory = blank(category);
+        Specification<Product> filters = (root, criteriaQuery, builder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (normalizedQuery != null) {
+                String pattern = "%" + normalizedQuery.toLowerCase(Locale.ROOT) + "%";
+                predicates.add(builder.or(
+                        builder.like(builder.lower(root.<String>get("name")), pattern),
+                        builder.like(builder.lower(root.<String>get("sku")), pattern)
+                ));
+            }
+            if (normalizedCategory != null) {
+                predicates.add(builder.equal(
+                        builder.lower(root.<String>get("category")),
+                        normalizedCategory.toLowerCase(Locale.ROOT)
+                ));
+            }
+            return builder.and(predicates.toArray(Predicate[]::new));
+        };
         return PageResponse.from(
-                products.search(blank(query), blank(category), PageRequest.of(page, size, Sort.by(sort))),
+                products.findAll(filters, PageRequest.of(page, size, Sort.by(sort))),
                 this::toResponse
         );
     }

@@ -68,6 +68,17 @@ public class SurplusListingController {
         ));
     }
 
+    @GetMapping("/mine")
+    public ResponseEntity<ApiResponse<PageResponse<SurplusListingResponse>>> mine(
+            @AuthenticationPrincipal User user,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Your listings retrieved successfully",
+                listings.mine(user, page, size)
+        ));
+    }
+
     @PostMapping
     public ResponseEntity<ApiResponse<SurplusListingResponse>> create(
             @Valid @RequestBody CreateListingRequest request,
