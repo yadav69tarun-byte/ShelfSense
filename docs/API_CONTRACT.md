@@ -62,15 +62,15 @@ The ADMIN role is reserved for platform administration.
 
 ## Permissions
 
-| Feature | Buyer capability | Seller capability | Admin |
+| Feature | Buyer capability | Seller capability | Admin behavior in this MVP |
 |---|---|---|---|
-| Browse marketplace | Yes | Yes | Yes |
-| Place orders | Yes | Yes | Yes |
-| Manage inventory | No | Yes | Yes |
-| Create listings | No | Yes | Yes |
-| Accept/reject incoming orders | No | Yes | Yes |
-| View own orders | Yes | Yes | Yes |
-| Manage platform users | No | No | Yes |
+| Browse marketplace | Yes | Yes | Can browse without either capability |
+| Place orders | Yes | No | No separate override; buyer capability is required |
+| Manage inventory | No | Yes | No separate override; seller capability is required |
+| Create/manage listings | No | Yes | No separate override; seller capability is required |
+| Accept/reject incoming orders | No | Yes | No separate override; seller capability is required |
+| View own orders | Yes, for buyer orders | Yes, for seller orders | No separate override; business capability is required |
+| Manage platform users | No | No | No user-management API is implemented |
 
 A user associated with a business that has both capabilities can use both sides of the platform.
 
@@ -719,41 +719,43 @@ All APIs must follow one response structure.
 - Missing optional values: `null`.
 - All prices and order totals must be calculated by the backend.
 
-# 15. Frontend Routes
+# 15. Frontend Screens
 
-| Route | Page | Access |
-|---|---|---|
-| /login | Login | Public |
-| /register | Register | Public |
-| /dashboard | Dashboard | Authenticated |
-| /inventory | Inventory | canSell |
-| /marketplace | Marketplace | canBuy or canSell |
-| /marketplace/:id | Listing details | Authenticated |
-| /listings | My listings | canSell |
-| /orders | My orders | Authenticated |
-| /orders/:id | Order details | Authenticated |
-| /profile | Business profile | Authenticated |
+The current frontend is a single-page application without React Router or
+path-based routes. `App.tsx` switches screens using in-memory view state.
+Authentication displays the sign-in/registration screen; a saved access token
+displays the authenticated workspace.
 
-# 16. Frontend Integration Requirements
+| Screen | Access and current behavior |
+|---|---|
+| Dashboard | Authenticated; business-scoped metrics and recent orders |
+| Products & stock | Authenticated; write controls are disabled when `canSell` is false |
+| Marketplace | Authenticated; listing browse requires `canBuy` or `canSell`; buying and seller controls also check capability |
+| Orders | Authenticated; buyer/seller actions depend on business capability and order state |
+| Business | Authenticated; view/update the current user's business profile |
+| Sign in / registration | Public; registration creates a buyer-and-seller-enabled business in the current UI |
 
-The frontend must:
+These UI checks improve usability only. The backend remains authoritative for
+authentication, ownership, business capability, and order state.
 
-1. Use a central API service.
-2. Read the backend base URL from `VITE_API_BASE_URL`.
-3. Attach access tokens to protected API calls.
-4. Handle expired tokens.
-5. Handle 401, 403, 404 and 409 responses.
-6. Display loading, empty and error states.
-7. Use the backend response structure.
-8. Use TypeScript interfaces matching backend DTOs.
-9. Never calculate final order prices independently.
-10. Never assume an order has been accepted until the backend confirms it.
+# 16. Frontend Integration
 
-Suggested environment file:
+The current frontend uses `src/api.ts` as its shared request client. In
+development, the browser sends relative API paths to Vite, and `vite.config.ts`
+proxies `/api`, `/products`, `/inventory`, and `/uploads` to
+`VITE_API_PROXY_TARGET` (default `http://localhost:8080`). Docker Compose sets
+that target to `http://backend:8080`. `VITE_API_BASE_URL` is not used by the
+current code.
 
-```env
-VITE_API_BASE_URL=http://localhost:8080/api
-```
+The client attaches the access JWT from `localStorage`, parses the standard API
+envelope, and clears the token and emits an auth-expired event on HTTP 401. The
+current UI does not automatically call the backend refresh endpoint; it asks
+the user to sign in again.
+
+New frontend work should preserve loading, empty, success, and error states;
+keep TypeScript DTOs aligned with backend responses; and treat UI permissions
+as presentation only. The backend calculates prices and remains authoritative
+for every order transition.
 
 # 17. Backend Package Structure
 
@@ -818,9 +820,9 @@ Controllers must use DTOs rather than exposing database entities directly.
 
 Members must coordinate before changing shared DTOs, entity relationships or endpoints.
 
-# 19. Phase 1 Completion Criteria
+# 19. MVP Workflow Checklist
 
-The MVP is considered integrated when:
+The integrated MVP workflow is:
 
 1. A user registers a business.
 2. A user logs in.
@@ -839,32 +841,10 @@ The MVP is considered integrated when:
 
 # 20. Future Compatibility
 
-The architecture should allow later addition of:
-
-**Phase 2 — Inventory Intelligence**
-- Stock risk analysis.
-- Unsold stock prediction.
-- Discount recommendations.
-- Buyer-product matching.
-- Analytics.
-
-**Phase 3 — Developer Integration Toolkit**
-- POS/ERP integrations.
-- API keys.
-- External inventory synchronization.
-- Webhooks.
-- Integration logs.
-- Developer simulator.
-- OpenAPI documentation.
-
-**Phase 4 — Advanced Features**
-- Collective buying.
-- Logistics.
-- Multi-warehouse inventory.
-- Barcode/OCR.
-- Optional machine learning.
-
-These features are not required to complete Phase 1.
+The six planned MVP phases have been delivered. The next development roadmap
+is maintained in [`NEXT_STEPS.md`](NEXT_STEPS.md); proposed integrations,
+analytics, logistics, and other enhancements there are future work, not
+implemented API contract guarantees.
 
 # 21. Contract Change Policy
 
