@@ -11,10 +11,27 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 public interface SurplusListingRepository extends JpaRepository<SurplusListing, UUID> {
     boolean existsByInventoryItemId(UUID inventoryItemId);
+
+    @EntityGraph(attributePaths = {"inventoryItem", "inventoryItem.product", "sellerBusiness"})
+    @Query("select listing from SurplusListing listing where listing.id in :ids")
+    List<SurplusListing> findAllByIdInWithDetails(@Param("ids") Collection<UUID> ids);
+
+    @Query("select listing.inventoryItem.id from SurplusListing listing where listing.id in :ids")
+    List<UUID> findInventoryItemIdsByIdIn(@Param("ids") Collection<UUID> ids);
+
+    @Query("""
+            select listing from SurplusListing listing
+            where listing.inventoryItem.id in :inventoryItemIds
+              and listing.status = :status
+            """)
+    List<SurplusListing> findByInventoryItemIdsAndStatus(@Param("inventoryItemIds") Collection<UUID> inventoryItemIds,
+                                                          @Param("status") ListingStatus status);
 
     @Query("""
             select coalesce(sum(listing.quantityAvailable), 0)

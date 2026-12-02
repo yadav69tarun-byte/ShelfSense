@@ -231,6 +231,9 @@ public class SurplusListingService {
     }
 
     private void ensureQuantityWithinInventory(InventoryItem item, BigDecimal quantity) {
+        if (quantity.signum() <= 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "Listing quantity must be greater than zero");
+        }
         if (quantity.compareTo(item.getQuantity()) > 0) {
             throw new ApiException(HttpStatus.CONFLICT, "Listing quantity exceeds available inventory");
         }
