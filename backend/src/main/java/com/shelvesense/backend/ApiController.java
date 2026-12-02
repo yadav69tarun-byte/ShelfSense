@@ -1,5 +1,7 @@
 package com.shelvesense.backend;
 
+import com.shelvesense.backend.common.dto.ApiResponse;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -9,19 +11,18 @@ import java.util.Map;
 public class ApiController {
 
     @GetMapping("/")
-    public Map<String, String> home() {
-        return Map.of(
-                "project", "ShelfSense",
-                "message", "ShelfSense Backend is running!",
-                "status", "OK"
-        );
+    public ResponseEntity<ApiResponse<Map<String, String>>> home() {
+        return ResponseEntity.ok(ApiResponse.success(
+                "ShelfSense Backend is running",
+                Map.of("project", "ShelfSense", "status", "UP")
+        ));
     }
 
     @GetMapping("/api/health")
-    public Map<String, String> health() {
-        return Map.of(
-                "application", "ShelfSense",
-                "status", "UP"
-        );
+    public ResponseEntity<ApiResponse<Map<String, String>>> health() {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Health check completed successfully",
+                Map.of("application", "ShelfSense", "status", "UP")
+        ));
     }
 }

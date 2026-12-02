@@ -1,0 +1,1 @@
+-- Establishes Flyway schema history before domain tables are introduced in later phases.
