@@ -154,7 +154,7 @@ Product records represent reusable product information. Inventory records repres
 | discountPercentage | Decimal |
 | reason | String |
 | expiryDate | Date |
-| status | ACTIVE / SOLD_OUT / EXPIRED / CANCELLED |
+| status | ACTIVE / PAUSED / SOLD_OUT / EXPIRED / CANCELLED |
 | createdAt | Timestamp |
 | updatedAt | Timestamp |
 
@@ -366,12 +366,12 @@ Inventory status is calculated per batch from its quantity: `OUT_OF_STOCK` at ze
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | /listings | Browse active listings |
-| GET | /listings/{id} | Get listing details |
-| POST | /listings | Create listing |
-| PUT | /listings/{id} | Update listing |
-| PATCH | /listings/{id}/status | Change listing status |
-| DELETE | /listings/{id} | Cancel listing |
+| GET | /api/listings | Browse active listings |
+| GET | /api/listings/{id} | Get listing details |
+| POST | /api/listings | Create listing |
+| PUT | /api/listings/{id} | Update listing |
+| PATCH | /api/listings/{id}/status | Pause or activate a listing |
+| DELETE | /api/listings/{id} | Close (cancel) a listing |
 
 ## Create listing request
 
@@ -389,7 +389,12 @@ The backend must:
 - Verify listing quantity does not exceed available inventory.
 - Verify discounted price is valid.
 - Calculate original price and discount percentage from inventory data.
-- Prevent duplicate or invalid active listings where appropriate.
+- Allow multiple listings for one inventory item while limiting their aggregate active quantity to that item's available quantity.
+- Do not deduct inventory when a listing is created, updated, activated, paused or closed.
+- Only the owning seller may manage a listing. Listing changes are serialized against inventory changes.
+- Keep expired and unavailable listings out of marketplace discovery; report their effective `EXPIRED` or `SOLD_OUT` status to the seller.
+
+The status request body supports `ACTIVE` and `PAUSED`. Deleting a listing closes it by setting its status to `CANCELLED`; listings are retained for audit. Paused and cancelled listings do not count toward the active quantity limit. Inventory quantity cannot be reduced below its active listing total, and inventory referenced by any listing cannot be deleted.
 
 ## Marketplace filters
 
@@ -407,6 +412,7 @@ Supported filters:
 | minPrice | Minimum discounted price |
 | maxPrice | Maximum discounted price |
 | minDiscount | Minimum discount percentage |
+| businessId | Seller business UUID |
 | sortBy | Price, createdAt, discountPercentage |
 | sortDirection | ASC / DESC |
 | page | Page number, starting at 0 |
