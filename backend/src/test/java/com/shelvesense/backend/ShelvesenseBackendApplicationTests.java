@@ -95,6 +95,9 @@ class ShelvesenseBackendApplicationTests {
                 .andReturn();
         String businessId = jsonValue(me, "businessId");
 
+        mockMvc.perform(get("/api/businesses/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false));
         mockMvc.perform(get("/api/businesses/me").header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.businessName").value("Original Business"));
