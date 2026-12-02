@@ -4,6 +4,9 @@ This guide is written for a clean Windows checkout using PowerShell and Docker
 Desktop. It does not require Java, Maven, Node.js, or PostgreSQL installed on
 the host for the normal Docker workflow.
 
+For a step-by-step first day including the end-to-end seller/buyer demo and
+first PR workflow, see [`TEAMMATE_FIRST_DAY.md`](TEAMMATE_FIRST_DAY.md).
+
 ## Prerequisites
 
 1. Install Git for Windows.

@@ -56,7 +56,9 @@ without deleting data, run `docker compose down` (do not add `-v`).
 Detailed Windows setup, API behavior, and troubleshooting are in
 [`docs/DEVELOPER_SETUP.md`](docs/DEVELOPER_SETUP.md),
 [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md), and
-[`docs/PROJECT_HANDOVER.md`](docs/PROJECT_HANDOVER.md).
+[`docs/PROJECT_HANDOVER.md`](docs/PROJECT_HANDOVER.md). New teammates can
+follow the ordered [`docs/TEAMMATE_FIRST_DAY.md`](docs/TEAMMATE_FIRST_DAY.md)
+checklist.
 
 ## Verification commands
 
