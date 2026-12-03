@@ -1,0 +1,322 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Business Registration — ShelfSense</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="73c51dff74c8420a===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#087A55',
+        'on-primary': '#FFFFFF',
+        'primary-dark': '#064E3B',
+        'primary-container': '#E8F5EF',
+        'on-primary-container': '#064E3B',
+        'secondary': '#10A878',
+        'on-secondary': '#002114',
+        'secondary-container': '#E8F5EF',
+        'on-secondary-container': '#064E3B',
+        'background': '#F7F9F8',
+        'on-background': '#17231F',
+        'surface': '#FFFFFF',
+        'on-surface': '#17231F',
+        'surface-container-low': '#F7F9F8',
+        'surface-container': '#EFF3F1',
+        'surface-container-high': '#E5EBE7',
+        'on-surface-variant': '#56615A',
+        'muted': '#5E6B64',
+        'outline': '#C3C8C3',
+        'outline-variant': '#E5EBE7',
+        'success': '#087A55',
+        'on-success': '#FFFFFF',
+        'success-container': '#E8F5EF',
+        'on-success-container': '#064E3B',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#690005',
+        'info': '#0F766E',
+        'on-info': '#FFFFFF',
+        'info-container': '#CCFBF1',
+        'on-info-container': '#134E4A',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="bg-surface border-b border-outline-variant px-6 py-4">
+      <div class="max-w-4xl mx-auto flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded bg-primary flex items-center justify-center text-on-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">inventory_2</span>
+          </div>
+          <div>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">ShelfSense</span>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant hidden sm:block">Turn Surplus Into Opportunity.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant hidden sm:inline">Already registered?</span>
+          <a href="../login/Login.html" class="px-3.5 py-2 rounded border border-outline-variant bg-surface text-on-surface hover:bg-surface-container font-label text-label-lg transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Sign In</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Registration Form -->
+    <main class="flex-1 py-8 px-4 sm:px-6">
+      <div class="max-w-4xl mx-auto flex flex-col gap-6">
+        <div class="flex flex-col gap-1">
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Create Business Account</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+            Register your organization to trade surplus inventory on ShelfSense. V1 assigns one primary role per account.
+          </p>
+        </div>
+
+        <form id="register-form" class="flex flex-col gap-6" onsubmit="handleRegister(event)">
+          <!-- Section 1: Role Selection -->
+          <section class="bg-surface border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
+            <header class="flex flex-col gap-1">
+              <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">1. Select Primary Account Role</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">
+                Choose whether your business is primarily selling excess inventory or sourcing discounted lots.
+              </p>
+            </header>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <button type="button" id="role-seller" onclick="selectRole(&#39;SELLER&#39;)" class="text-left p-5 rounded-md border-2 border-primary bg-primary-container transition-colors duration-state-change flex flex-col gap-2">
+                <div class="flex items-center justify-between w-full">
+                  <div class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded bg-primary text-on-primary inline-flex items-center justify-center">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">warehouse</span>
+                    </span>
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-on-primary-container">SELLER</span>
+                  </div>
+                  <span id="check-seller" class="material-symbols-outlined text-primary text-[22px]" aria-hidden="true">check_circle</span>
+                </div>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-primary-container">
+                  Manage warehouse inventory, publish discounted surplus listings, and accept or fulfill incoming B2B orders.
+                </p>
+              </button>
+
+              <button type="button" id="role-buyer" onclick="selectRole(&#39;BUYER&#39;)" class="text-left p-5 rounded-md border border-outline-variant bg-surface hover:border-primary/50 transition-colors duration-state-change flex flex-col gap-2">
+                <div class="flex items-center justify-between w-full">
+                  <div class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded bg-surface-container text-on-surface-variant inline-flex items-center justify-center">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">storefront</span>
+                    </span>
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">BUYER</span>
+                  </div>
+                  <span id="check-buyer" class="material-symbols-outlined text-outline text-[22px]" aria-hidden="true">radio_button_unchecked</span>
+                </div>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">
+                  Discover verified surplus wholesale lots, place bulk orders at discounted rates, and track order progress.
+                </p>
+              </button>
+            </div>
+          </section>
+
+          <!-- Section 2: Personal Information -->
+          <section class="bg-surface border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-5">
+            <header class="flex flex-col gap-1">
+              <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">2. Account Representative</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">
+                Primary contact credentials used to authenticate with ShelfSense.
+              </p>
+            </header>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Full Name</span>
+                <input type="text" required placeholder="Elena Vance" class="w-full px-3.5 py-2.5 rounded bg-surface border border-outline-variant text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Work Email</span>
+                <input type="email" required placeholder="elena@verdantfoods.com" class="w-full px-3.5 py-2.5 rounded bg-surface border border-outline-variant text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Phone Number</span>
+                <input type="tel" required placeholder="+1 (512) 555-0194" class="w-full px-3.5 py-2.5 rounded bg-surface border border-outline-variant text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary tabular-nums">
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Password</span>
+                <input type="password" required placeholder="Minimum 8 characters" class="w-full px-3.5 py-2.5 rounded bg-surface border border-outline-variant text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              </label>
+            </div>
+          </section>
+
+          <!-- Section 3: Business Information -->
+          <section class="bg-surface border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-5">
+            <header class="flex flex-col gap-1">
+              <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">3. Business Details</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">
+                Organization profile shared with trading partners on listings and orders.
+              </p>
+            </header>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Business Name</span>
+                <input type="text" required placeholder="Verdant Foods Wholesale" class="w-full px-3.5 py-2.5 rounded bg-surface border border-outline-variant text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Business Type</span>
+                <select class="w-full px-3.5 py-2.5 rounded bg-surface border border-outline-variant text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  <option>Wholesale Distributor</option>
+                  <option>Food &amp; Beverage Manufacturer</option>
+                  <option>Grocery &amp; Retail Chain</option>
+                  <option>Hospitality &amp; Foodservice</option>
+                  <option>Packaging &amp; Supplies</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Business Email</span>
+                <input type="email" required placeholder="orders@verdantfoods.com" class="w-full px-3.5 py-2.5 rounded bg-surface border border-outline-variant text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Business Phone</span>
+                <input type="tel" required placeholder="+1 (512) 555-0100" class="w-full px-3.5 py-2.5 rounded bg-surface border border-outline-variant text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary tabular-nums">
+              </label>
+              <label class="flex flex-col gap-1.5 md:col-span-2">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Street Address</span>
+                <input type="text" required placeholder="4200 Industrial Parkway, Suite 300" class="w-full px-3.5 py-2.5 rounded bg-surface border border-outline-variant text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              </label>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 md:col-span-2">
+                <label class="flex flex-col gap-1.5">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">City</span>
+                  <input type="text" required placeholder="Austin" class="w-full px-3.5 py-2.5 rounded bg-surface border border-outline-variant text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                </label>
+                <label class="flex flex-col gap-1.5">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">State</span>
+                  <input type="text" required placeholder="TX" class="w-full px-3.5 py-2.5 rounded bg-surface border border-outline-variant text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                </label>
+                <label class="flex flex-col gap-1.5">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Pincode / ZIP</span>
+                  <input type="text" required placeholder="78744" class="w-full px-3.5 py-2.5 rounded bg-surface border border-outline-variant text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary tabular-nums">
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <div id="register-feedback" class="hidden rounded-md p-4 bg-primary-container text-on-primary-container text-body-md"></div>
+
+          <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">
+              Submits to <span class="font-mono text-mono-sm">POST /api/auth/register</span>
+            </span>
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded bg-primary text-on-primary hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors duration-state-change">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Create Business Account</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let currentRole = 'SELLER';
+    function selectRole(role) {
+      currentRole = role;
+      const sellerBtn = document.getElementById('role-seller');
+      const buyerBtn = document.getElementById('role-buyer');
+      const checkSeller = document.getElementById('check-seller');
+      const checkBuyer = document.getElementById('check-buyer');
+
+      if (role === 'SELLER') {
+        sellerBtn.className = 'text-left p-5 rounded-md border-2 border-primary bg-primary-container transition-colors duration-state-change flex flex-col gap-2';
+        buyerBtn.className = 'text-left p-5 rounded-md border border-outline-variant bg-surface hover:border-primary/50 transition-colors duration-state-change flex flex-col gap-2';
+        checkSeller.textContent = 'check_circle';
+        checkSeller.className = 'material-symbols-outlined text-primary text-[22px]';
+        checkBuyer.textContent = 'radio_button_unchecked';
+        checkBuyer.className = 'material-symbols-outlined text-outline text-[22px]';
+      } else {
+        buyerBtn.className = 'text-left p-5 rounded-md border-2 border-primary bg-primary-container transition-colors duration-state-change flex flex-col gap-2';
+        sellerBtn.className = 'text-left p-5 rounded-md border border-outline-variant bg-surface hover:border-primary/50 transition-colors duration-state-change flex flex-col gap-2';
+        checkBuyer.textContent = 'check_circle';
+        checkBuyer.className = 'material-symbols-outlined text-primary text-[22px]';
+        checkSeller.textContent = 'radio_button_unchecked';
+        checkSeller.className = 'material-symbols-outlined text-outline text-[22px]';
+      }
+    }
+
+    function handleRegister(e) {
+      e.preventDefault();
+      const feedback = document.getElementById('register-feedback');
+      feedback.textContent = `Account registered as ${currentRole} via POST /api/auth/register. Ready to sign in.`;
+      feedback.classList.remove('hidden');
+    }
+  </script>
+
+
+</body></html>
