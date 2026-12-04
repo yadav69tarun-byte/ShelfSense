@@ -1,20 +1,31 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# ShelfSense frontend
 
-# Run and deploy your AI Studio app
+The frontend is a React, TypeScript, and Vite application. Use Node.js 20.19+
+or 22.12+ (including newer releases) and npm. The current dependencies were
+validated with Node.js 26.14.0 and npm 11.21.3.
 
-This contains everything you need to run your app locally.
+## Install and validate
 
-View your app in AI Studio: https://ai.studio/apps/20c9c485-2824-4374-b6b4-219423b75c60
+Run these commands from `frontend\` in PowerShell:
 
-## Run Locally
+```powershell
+npm.cmd ci
+npm.cmd run lint
+npm.cmd run build
+```
 
-**Prerequisites:**  Node.js
+`lint` runs the configured TypeScript check. `build` runs the TypeScript check
+and creates production assets in `dist\`.
 
+To start the Vite development server:
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+```powershell
+npm.cmd run dev
+```
+
+The server listens on port 5173. It proxies `/api` and `/uploads` to
+`http://localhost:8080` by default. Set `VITE_API_PROXY_TARGET` when the backend
+uses a different address. The backend must be started separately.
+
+Frontend-to-backend API integration is incomplete; see
+[`MERGE_INTEGRATION_NOTES.md`](MERGE_INTEGRATION_NOTES.md).

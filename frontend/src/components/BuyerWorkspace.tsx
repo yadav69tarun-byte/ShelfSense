@@ -14,13 +14,13 @@ import {
   updateOrderStatus,
 } from '../api';
 import type {
-  AccountRole,
   AuthSession,
   BusinessProfile,
   ListingCategory,
   OrderStatus,
   PurchaseOrder,
   SurplusListing,
+  WorkspaceMode,
 } from '../types';
 import { AppShell, NavItem } from './AppShell';
 import { LotImage } from './LotImage';
@@ -31,8 +31,7 @@ interface BuyerWorkspaceProps {
   session: AuthSession;
   welcomeNotice?: string | null;
   onDismissNotice?: () => void;
-  onSwitchMode: (mode: AccountRole) => void;
-  switchingMode?: boolean;
+  onSwitchMode: (mode: WorkspaceMode) => void;
   onUpdateBusiness: (business: BusinessProfile) => void;
   onSignOut: () => void;
 }
@@ -58,7 +57,6 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
   welcomeNotice,
   onDismissNotice,
   onSwitchMode,
-  switchingMode = false,
   onUpdateBusiness,
   onSignOut,
 }) => {
@@ -94,8 +92,8 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
     setError(null);
     try {
       const [lotRes, orderRes] = await Promise.all([
-        fetchListings(session.token, 'BUYER'),
-        fetchOrders(session.token, 'BUYER'),
+        fetchListings(session.accessToken, 'BUYER'),
+        fetchOrders(session.accessToken, 'BUYER'),
       ]);
       setListings(lotRes.listings);
       setOrders(orderRes.orders);
@@ -106,7 +104,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [session.token]);
+  }, [session.accessToken]);
 
   useEffect(() => {
     loadData();
@@ -126,7 +124,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
     setPlacingOrder(true);
     try {
       const quantity = Number.parseInt(orderQty, 10);
-      const res = await placeOrder(session.token, {
+      const res = await placeOrder(session.accessToken, {
         listingId: selectedLot.id,
         quantity,
         notes: orderNotes,
@@ -151,12 +149,12 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
   const handleBuyerOrderAction = async (orderId: string, status: OrderStatus) => {
     setBusyOrderId(orderId);
     try {
-      const res = await updateOrderStatus(session.token, orderId, status);
+      const res = await updateOrderStatus(session.accessToken, orderId, status);
       setOrders((prev) =>
         prev.map((item) => (item.id === res.order.id ? res.order : item)),
       );
       if (status === 'CANCELLED') {
-        const lotRes = await fetchListings(session.token, 'BUYER');
+        const lotRes = await fetchListings(session.accessToken, 'BUYER');
         setListings(lotRes.listings);
       }
     } catch (err) {
@@ -268,7 +266,6 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
       onSelectTab={(id) => setActiveTab(id as 'marketplace' | 'orders' | 'profile')}
       activeMode="BUYER"
       onSwitchMode={onSwitchMode}
-      switchingMode={switchingMode}
       breadcrumbTitle={breadcrumbTitle}
       primaryAction={
         activeTab === 'marketplace' ? (
@@ -669,7 +666,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
 
         {activeTab === 'profile' && (
           <OrganizationProfilePanel
-            token={session.token}
+            accessToken={session.accessToken}
             business={session.business}
             role="BUYER"
             onUpdated={onUpdateBusiness}

@@ -20,7 +20,6 @@ import {
   updateOrderStatus,
 } from '../api';
 import type {
-  AccountRole,
   AuthSession,
   BusinessProfile,
   ListingCategory,
@@ -28,6 +27,7 @@ import type {
   OrderStatus,
   PurchaseOrder,
   SurplusListing,
+  WorkspaceMode,
 } from '../types';
 import { AppShell, NavItem } from './AppShell';
 import { LotImage } from './LotImage';
@@ -38,8 +38,7 @@ interface SellerWorkspaceProps {
   session: AuthSession;
   welcomeNotice?: string | null;
   onDismissNotice?: () => void;
-  onSwitchMode: (mode: AccountRole) => void;
-  switchingMode?: boolean;
+  onSwitchMode: (mode: WorkspaceMode) => void;
   onUpdateBusiness: (business: BusinessProfile) => void;
   onSignOut: () => void;
 }
@@ -87,7 +86,6 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
   welcomeNotice,
   onDismissNotice,
   onSwitchMode,
-  switchingMode = false,
   onUpdateBusiness,
   onSignOut,
 }) => {
@@ -130,8 +128,8 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
     setError(null);
     try {
       const [lotRes, orderRes] = await Promise.all([
-        fetchListings(session.token, 'SELLER'),
-        fetchOrders(session.token, 'SELLER'),
+        fetchListings(session.accessToken, 'SELLER'),
+        fetchOrders(session.accessToken, 'SELLER'),
       ]);
       setListings(lotRes.listings);
       setOrders(orderRes.orders);
@@ -140,7 +138,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [session.token]);
+  }, [session.accessToken]);
 
   useEffect(() => {
     loadData();
@@ -193,7 +191,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
       const surplusPrice = Number.parseFloat(formSurplusPrice);
 
       if (editingLot) {
-        const res = await updateListing(session.token, editingLot.id, {
+        const res = await updateListing(session.accessToken, editingLot.id, {
           title: formTitle,
           description: formDescription,
           warehouseLocation: formWarehouse,
@@ -204,7 +202,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
           prev.map((item) => (item.id === res.listing.id ? res.listing : item)),
         );
       } else {
-        const res = await createListing(session.token, {
+        const res = await createListing(session.accessToken, {
           title: formTitle,
           sku: formSku,
           category: formCategory,
@@ -235,7 +233,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
     try {
       const nextStatus: ListingStatus =
         lot.status === 'PAUSED' ? 'ACTIVE' : 'PAUSED';
-      const res = await updateListing(session.token, lot.id, {
+      const res = await updateListing(session.accessToken, lot.id, {
         status: nextStatus,
       });
       setListings((prev) =>
@@ -251,7 +249,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
   const handleDeleteLot = async (lot: SurplusListing) => {
     setBusyId(lot.id);
     try {
-      await deleteListing(session.token, lot.id);
+      await deleteListing(session.accessToken, lot.id);
       setListings((prev) => prev.filter((item) => item.id !== lot.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete listing.');
@@ -263,13 +261,13 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
   const handleOrderTransition = async (orderId: string, status: OrderStatus) => {
     setBusyId(orderId);
     try {
-      const res = await updateOrderStatus(session.token, orderId, status);
+      const res = await updateOrderStatus(session.accessToken, orderId, status);
       setOrders((prev) =>
         prev.map((item) => (item.id === res.order.id ? res.order : item)),
       );
       // Reload listings in case declining restored inventory
       if (status === 'DECLINED') {
-        const lotRes = await fetchListings(session.token, 'SELLER');
+        const lotRes = await fetchListings(session.accessToken, 'SELLER');
         setListings(lotRes.listings);
       }
     } catch (err) {
@@ -357,7 +355,6 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
       onSelectTab={(id) => setActiveTab(id as 'inventory' | 'orders' | 'profile')}
       activeMode="SELLER"
       onSwitchMode={onSwitchMode}
-      switchingMode={switchingMode}
       breadcrumbTitle={breadcrumbTitle}
       primaryAction={
         activeTab === 'inventory' ? (
@@ -816,7 +813,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
 
         {activeTab === 'profile' && (
           <OrganizationProfilePanel
-            token={session.token}
+            accessToken={session.accessToken}
             business={session.business}
             role="SELLER"
             onUpdated={onUpdateBusiness}

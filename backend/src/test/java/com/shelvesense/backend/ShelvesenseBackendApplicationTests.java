@@ -126,6 +126,54 @@ class ShelvesenseBackendApplicationTests {
     }
 
     @Test
+    void registrationLoginAndRefreshAcceptEveryCapabilityCombination() throws Exception {
+        boolean[][] capabilities = {
+                {false, false},
+                {true, false},
+                {false, true},
+                {true, true}
+        };
+        String suffix = Long.toUnsignedString(System.nanoTime());
+
+        for (int i = 0; i < capabilities.length; i++) {
+            boolean canBuy = capabilities[i][0];
+            boolean canSell = capabilities[i][1];
+            String email = "capabilities-" + suffix + "-" + i + "@example.com";
+            String registration = registrationJson(
+                    email, "Capabilities Business " + i, canBuy, canSell);
+
+            mockMvc.perform(post("/api/auth/register")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(registration))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.data.user.business.canBuy").value(canBuy))
+                    .andExpect(jsonPath("$.data.user.business.canSell").value(canSell));
+
+            MvcResult loggedIn = mockMvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"" + email + "\",\"password\":\"StrongPassword123\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.user.business.canBuy").value(canBuy))
+                    .andExpect(jsonPath("$.data.user.business.canSell").value(canSell))
+                    .andReturn();
+
+            String refreshToken = refreshCookie(loggedIn);
+            MvcResult refreshed = mockMvc.perform(
+                            post("/api/auth/refresh").cookie(new Cookie("refreshToken", refreshToken)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.user.business.canBuy").value(canBuy))
+                    .andExpect(jsonPath("$.data.user.business.canSell").value(canSell))
+                    .andReturn();
+
+            mockMvc.perform(get("/api/businesses/me")
+                            .header("Authorization", "Bearer " + jsonValue(refreshed, "accessToken")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.canBuy").value(canBuy))
+                    .andExpect(jsonPath("$.data.canSell").value(canSell));
+        }
+    }
+
+    @Test
     void productsAndInventoryEnforceOwnershipAndCalculateBatchStockStatus() throws Exception {
         String suffix = Long.toUnsignedString(System.nanoTime());
         String ownerToken = registerAndGetAccessToken("owner-" + suffix + "@example.com", "Owner Business");
@@ -263,7 +311,11 @@ class ShelvesenseBackendApplicationTests {
     }
 
     private String registrationJson(String email, String businessName) {
-        return "{\"fullName\":\"Test Owner\",\"email\":\"" + email + "\",\"password\":\"StrongPassword123\",\"phone\":\"9876543210\",\"business\":{\"businessName\":\"" + businessName + "\",\"businessType\":\"RETAILER\",\"email\":\"business-" + email + "\",\"phone\":\"9876543210\",\"address\":\"1 Market Road\",\"city\":\"Thane\",\"state\":\"Maharashtra\",\"pincode\":\"400601\",\"canBuy\":true,\"canSell\":true}}";
+        return registrationJson(email, businessName, true, true);
+    }
+
+    private String registrationJson(String email, String businessName, boolean canBuy, boolean canSell) {
+        return "{\"fullName\":\"Test Owner\",\"email\":\"" + email + "\",\"password\":\"StrongPassword123\",\"phone\":\"9876543210\",\"business\":{\"businessName\":\"" + businessName + "\",\"businessType\":\"RETAILER\",\"email\":\"business-" + email + "\",\"phone\":\"9876543210\",\"address\":\"1 Market Road\",\"city\":\"Thane\",\"state\":\"Maharashtra\",\"pincode\":\"400601\",\"canBuy\":" + canBuy + ",\"canSell\":" + canSell + "}}";
     }
 
     private String updateJson(String businessName) {

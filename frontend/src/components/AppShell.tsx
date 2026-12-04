@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { LogOut, Menu, Package2, Store, Warehouse, X } from 'lucide-react';
-import type { AccountRole, BusinessProfile, UserAccount } from '../types';
+import type { BusinessProfile, UserAccount, WorkspaceMode } from '../types';
 
 export interface NavItem {
   id: string;
@@ -14,10 +14,9 @@ interface AppShellProps {
   business: BusinessProfile;
   navItems: NavItem[];
   activeTab: string;
-  onSelectTab: (id: string) => void;
-  activeMode: AccountRole;
-  onSwitchMode: (mode: AccountRole) => void;
-  switchingMode?: boolean;
+  onSelectTab?: (id: string) => void;
+  activeMode: WorkspaceMode | null;
+  onSwitchMode?: (mode: WorkspaceMode) => void;
   breadcrumbTitle: string;
   primaryAction?: React.ReactNode;
   onSignOut: () => void;
@@ -32,7 +31,6 @@ export const AppShell: React.FC<AppShellProps> = ({
   onSelectTab,
   activeMode,
   onSwitchMode,
-  switchingMode = false,
   breadcrumbTitle,
   primaryAction,
   onSignOut,
@@ -62,58 +60,64 @@ export const AppShell: React.FC<AppShellProps> = ({
         </button>
       </div>
 
-      {/* Organization Context & Post-Sign-In Mode Switcher */}
-      <div className="px-5 py-4 border-b border-outline-variant flex flex-col gap-3">
-        <div>
-          <p className="font-title text-[14px] leading-[20px] font-semibold text-on-surface truncate">
-            {business.name}
-          </p>
-          <p className="font-body text-[12px] leading-[16px] text-on-surface-variant truncate">
-            {business.city}, {business.state}
-          </p>
-        </div>
+      {/* Organization context and capability navigation */}
+      {(business.canBuy || business.canSell) && (
+        <div className="px-5 py-4 border-b border-outline-variant flex flex-col gap-3">
+          <div>
+            <p className="font-title text-[14px] leading-[20px] font-semibold text-on-surface truncate">
+              {business.name}
+            </p>
+            <p className="font-body text-[12px] leading-[16px] text-on-surface-variant truncate">
+              {business.city}, {business.state}
+            </p>
+          </div>
 
-        <div
-          className="grid grid-cols-2 gap-1 p-1 bg-surface-container rounded-md"
-          role="group"
-          aria-label="Workspace mode"
-        >
-          <button
-            type="button"
-            disabled={switchingMode}
-            onClick={() => {
-              onSwitchMode('SELLER');
-              setMobileMenuOpen(false);
-            }}
-            aria-pressed={activeMode === 'SELLER'}
-            className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded text-[12px] font-medium transition-colors duration-120 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-              activeMode === 'SELLER'
-                ? 'bg-primary text-on-primary shadow-sm'
-                : 'text-on-surface-variant hover:text-on-surface'
-            }`}
+          <div
+            className={`grid ${
+              business.canBuy && business.canSell ? 'grid-cols-2' : 'grid-cols-1'
+            } gap-1 p-1 bg-surface-container rounded-md`}
+            role="group"
+            aria-label="Business capabilities"
           >
-            <Warehouse className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Seller</span>
-          </button>
-          <button
-            type="button"
-            disabled={switchingMode}
-            onClick={() => {
-              onSwitchMode('BUYER');
-              setMobileMenuOpen(false);
-            }}
-            aria-pressed={activeMode === 'BUYER'}
-            className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded text-[12px] font-medium transition-colors duration-120 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-              activeMode === 'BUYER'
-                ? 'bg-primary text-on-primary shadow-sm'
-                : 'text-on-surface-variant hover:text-on-surface'
-            }`}
-          >
-            <Store className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Buyer</span>
-          </button>
+            {business.canSell && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSwitchMode?.('SELLER');
+                  setMobileMenuOpen(false);
+                }}
+                aria-pressed={activeMode === 'SELLER'}
+                className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded text-[12px] font-medium transition-colors duration-120 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  activeMode === 'SELLER'
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : 'text-on-surface-variant hover:text-on-surface'
+                }`}
+              >
+                <Warehouse className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Seller</span>
+              </button>
+            )}
+            {business.canBuy && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSwitchMode?.('BUYER');
+                  setMobileMenuOpen(false);
+                }}
+                aria-pressed={activeMode === 'BUYER'}
+                className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded text-[12px] font-medium transition-colors duration-120 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  activeMode === 'BUYER'
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : 'text-on-surface-variant hover:text-on-surface'
+                }`}
+              >
+                <Store className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Buyer</span>
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Navigation Links */}
       <nav className="flex-1 p-3 flex flex-col gap-1" aria-label="Workspace navigation">
@@ -124,7 +128,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               key={item.id}
               type="button"
               onClick={() => {
-                onSelectTab(item.id);
+                onSelectTab?.(item.id);
                 setMobileMenuOpen(false);
               }}
               className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded text-left font-label text-[14px] leading-[20px] font-medium transition-colors duration-120 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${

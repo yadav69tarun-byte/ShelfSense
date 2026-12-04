@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, Package2, Store, Warehouse } from 'lucide-react';
-import { loginDemo, loginUser } from '../api';
-import type { AccountRole, AuthSession } from '../types';
+import { Eye, EyeOff, Package2 } from 'lucide-react';
+import { loginUser } from '../api';
+import type { AuthSession } from '../types';
 
 interface LoginViewProps {
+  initialError?: string | null;
   onSuccess: (session: AuthSession) => void;
   onNavigateRegister: () => void;
 }
 
 export const LoginView: React.FC<LoginViewProps> = ({
+  initialError,
   onSuccess,
   onNavigateRegister,
 }) => {
@@ -16,8 +18,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [demoLoading, setDemoLoading] = useState<AccountRole | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(
+    initialError ?? null,
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,21 +33,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
       setErrorMessage(err instanceof Error ? err.message : 'Unable to sign in.');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleDemoLogin = async (role: AccountRole) => {
-    setErrorMessage(null);
-    setDemoLoading(role);
-    try {
-      const session = await loginDemo(role);
-      onSuccess(session);
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Demo account unavailable.',
-      );
-    } finally {
-      setDemoLoading(null);
     }
   };
 
@@ -151,65 +139,13 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
             <button
               type="submit"
-              disabled={loading || demoLoading !== null}
+              disabled={loading}
               className="w-full inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded bg-primary text-on-primary hover:bg-primary-dark disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors duration-120 font-label text-[14px] leading-[20px] font-medium"
             >
               {loading ? 'Signing In...' : 'Sign In'}
             </button>
           </form>
 
-          {/* Instant Sandbox Role Preview */}
-          <section className="bg-surface border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <h2 className="font-title text-[16px] leading-[22px] font-semibold text-on-surface">
-                Explore Sample Organizations
-              </h2>
-              <p className="font-body text-[13px] leading-[18px] text-on-surface-variant">
-                Sign in with a sample organization to start in Seller or Buyer mode —
-                you can switch between buying and selling anytime from the sidebar.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                disabled={loading || demoLoading !== null}
-                onClick={() => handleDemoLogin('SELLER')}
-                className="text-left p-4 rounded-md border border-outline-variant bg-surface hover:bg-primary-container hover:border-primary transition-colors duration-120 flex items-start gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <span className="w-9 h-9 rounded bg-primary-container text-primary inline-flex items-center justify-center shrink-0">
-                  <Warehouse className="w-5 h-5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <span className="font-title text-[14px] leading-[20px] font-semibold text-on-surface block">
-                    {demoLoading === 'SELLER' ? 'Opening...' : 'Seller Workspace'}
-                  </span>
-                  <span className="font-body text-[12px] leading-[16px] text-on-surface-variant block truncate">
-                    Verdant Foods Wholesale · Austin, TX
-                  </span>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                disabled={loading || demoLoading !== null}
-                onClick={() => handleDemoLogin('BUYER')}
-                className="text-left p-4 rounded-md border border-outline-variant bg-surface hover:bg-primary-container hover:border-primary transition-colors duration-120 flex items-start gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <span className="w-9 h-9 rounded bg-primary-container text-primary inline-flex items-center justify-center shrink-0">
-                  <Store className="w-5 h-5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <span className="font-title text-[14px] leading-[20px] font-semibold text-on-surface block">
-                    {demoLoading === 'BUYER' ? 'Opening...' : 'Buyer Workspace'}
-                  </span>
-                  <span className="font-body text-[12px] leading-[16px] text-on-surface-variant block truncate">
-                    Metro Fresh Markets · Chicago, IL
-                  </span>
-                </div>
-              </button>
-            </div>
-          </section>
         </div>
       </main>
     </div>

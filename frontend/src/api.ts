@@ -1,5 +1,4 @@
 import type {
-  AccountRole,
   AuthSession,
   BusinessProfile,
   BusinessType,
@@ -9,101 +8,319 @@ import type {
   PurchaseOrder,
   SurplusListing,
   UserAccount,
+  UserRole,
+  WorkspaceMode,
 } from './types';
+
+interface AuthResponse {
+  accessToken: string;
+  user: {
+    id: string;
+    fullName: string;
+    email: string;
+    role: UserRole;
+    businessId: string;
+    business: {
+      businessName: string;
+      canBuy: boolean;
+      canSell: boolean;
+    };
+  };
+}
+
+interface BusinessResponse {
+  id: string;
+  businessName: string;
+  businessType: BusinessType;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  state: string;
+  pincode: string;
+  canBuy: boolean;
+  canSell: boolean;
+}
+
+export interface RegisterPayload {
+  fullName: string;
+  email: string;
+  phone: string;
+  password: string;
+  business: {
+    businessName: string;
+    businessType: BusinessType;
+    email: string;
+    phone: string;
+    address: string;
+    city: string;
+    state: string;
+    pincode: string;
+    canBuy: boolean;
+    canSell: boolean;
+  };
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+type AuthChange =
+  | { type: 'refreshed'; accessToken: string }
+  | { type: 'expired' };
+
+type AuthChangeListener = (change: AuthChange) => void;
+
+const authChangeListeners = new Set<AuthChangeListener>();
+let accessToken: string | null = null;
+let refreshRequest: Promise<AuthResponse> | null = null;
+
+export function subscribeToAuthChanges(listener: AuthChangeListener): () => void {
+  authChangeListeners.add(listener);
+  return () => authChangeListeners.delete(listener);
+}
+
+function notifyAuthChange(change: AuthChange): void {
+  authChangeListeners.forEach((listener) => listener(change));
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function responseErrorMessage(body: unknown, status: number): string {
+  if (!isRecord(body)) {
+    return `Request failed with status ${status}`;
+  }
+
+  const message =
+    typeof body.message === 'string'
+      ? body.message
+      : `Request failed with status ${status}`;
+  const details = Array.isArray(body.errors)
+    ? body.errors
+        .filter(
+          (error): error is { field?: string | null; message: string } =>
+            isRecord(error) && typeof error.message === 'string',
+        )
+        .map((error) =>
+          error.field ? `${error.field}: ${error.message}` : error.message,
+        )
+    : [];
+
+  return details.length > 0 ? `${message}: ${details.join('; ')}` : message;
+}
 
 async function request<T>(
   url: string,
   options: RequestInit = {},
   token?: string,
+  retryAfterRefresh = true,
 ): Promise<T> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...(options.headers as Record<string, string> | undefined),
-  };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
+  const headers = new Headers(options.headers);
+  const isFormData =
+    typeof FormData !== 'undefined' && options.body instanceof FormData;
+  if (options.body && !isFormData && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  const bearerToken = accessToken ?? token;
+  if (bearerToken) {
+    headers.set('Authorization', `Bearer ${bearerToken}`);
   }
 
-  const res = await fetch(url, { ...options, headers });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(
-      typeof data?.error === 'string'
-        ? data.error
-        : `Request failed with status ${res.status}`,
-    );
+  const response = await fetch(url, {
+    ...options,
+    headers,
+    credentials: 'include',
+  });
+
+  if (
+    response.status === 401 &&
+    retryAfterRefresh &&
+    bearerToken &&
+    !url.startsWith('/api/auth/')
+  ) {
+    try {
+      const refreshed = await renewAccessToken();
+      return request<T>(url, options, refreshed.accessToken, false);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        accessToken = null;
+        notifyAuthChange({ type: 'expired' });
+        throw new ApiError('Your session has expired. Please sign in again.', 401);
+      }
+      throw error;
+    }
   }
-  return data as T;
+
+  const responseText = response.status === 204 ? '' : await response.text();
+  let body: unknown;
+  if (responseText) {
+    try {
+      body = JSON.parse(responseText);
+    } catch {
+      if (response.ok) {
+        throw new Error('The server returned an invalid response.');
+      }
+    }
+  }
+
+  if (!response.ok) {
+    throw new ApiError(responseErrorMessage(body, response.status), response.status);
+  }
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  if (!isRecord(body) || typeof body.success !== 'boolean' || !('data' in body)) {
+    throw new Error('The server returned an invalid API response.');
+  }
+
+  if (!body.success) {
+    throw new ApiError(responseErrorMessage(body, response.status), response.status);
+  }
+  return body.data as T;
 }
 
-export interface RegisterPayload {
-  role: AccountRole;
-  fullName: string;
-  workEmail: string;
-  phone: string;
-  password: string;
-  businessName: string;
-  businessType: BusinessType;
-  businessEmail: string;
-  businessPhone: string;
-  streetAddress: string;
-  city: string;
-  state: string;
-  zipCode: string;
+async function renewAccessToken(): Promise<AuthResponse> {
+  if (!refreshRequest) {
+    refreshRequest = request<AuthResponse>(
+      '/api/auth/refresh',
+      { method: 'POST' },
+      undefined,
+      false,
+    )
+      .then((auth) => {
+        accessToken = auth.accessToken;
+        notifyAuthChange({ type: 'refreshed', accessToken: auth.accessToken });
+        return auth;
+      })
+      .finally(() => {
+        refreshRequest = null;
+      });
+  }
+  return refreshRequest;
+}
+
+function toUserAccount(user: AuthResponse['user']): UserAccount {
+  return {
+    id: user.id,
+    fullName: user.fullName,
+    workEmail: user.email,
+    role: user.role,
+    businessId: user.businessId,
+  };
+}
+
+function toBusinessProfile(business: BusinessResponse): BusinessProfile {
+  return {
+    id: business.id,
+    name: business.businessName,
+    type: business.businessType,
+    email: business.email,
+    phone: business.phone,
+    streetAddress: business.address,
+    city: business.city,
+    state: business.state,
+    zipCode: business.pincode,
+    canBuy: business.canBuy,
+    canSell: business.canSell,
+  };
+}
+
+async function toSession(auth: AuthResponse): Promise<AuthSession> {
+  accessToken = auth.accessToken;
+  try {
+    const business = toBusinessProfile(
+      await request<BusinessResponse>(
+        '/api/businesses/me',
+        {},
+        auth.accessToken,
+      ),
+    );
+    if (business.id !== auth.user.businessId) {
+      throw new Error('The authenticated business profile did not match the user.');
+    }
+    return {
+      accessToken: auth.accessToken,
+      user: toUserAccount(auth.user),
+      business,
+    };
+  } catch (error) {
+    accessToken = null;
+    throw error;
+  }
 }
 
 export function registerBusiness(payload: RegisterPayload): Promise<AuthSession> {
-  return request<AuthSession>('/api/auth/register', {
+  return request<AuthResponse>('/api/auth/register', {
     method: 'POST',
     body: JSON.stringify(payload),
-  });
+  }).then(toSession);
 }
 
 export function loginUser(email: string, password: string): Promise<AuthSession> {
-  return request<AuthSession>('/api/auth/login', {
+  return request<AuthResponse>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
-  });
+  }).then(toSession);
 }
 
-export function loginDemo(role: AccountRole): Promise<AuthSession> {
-  return request<AuthSession>('/api/auth/demo', {
-    method: 'POST',
-    body: JSON.stringify({ role }),
-  });
+export async function restoreSession(): Promise<AuthSession | null> {
+  let auth: AuthResponse;
+  try {
+    auth = await renewAccessToken();
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      accessToken = null;
+      return null;
+    }
+    throw error;
+  }
+  return toSession(auth);
 }
 
-export function switchAccountMode(
-  token: string,
-  role: AccountRole,
-): Promise<{ user: UserAccount }> {
-  return request<{ user: UserAccount }>(
-    '/api/auth/mode',
-    {
-      method: 'PATCH',
-      body: JSON.stringify({ role }),
-    },
-    token,
-  );
+export async function logout(): Promise<void> {
+  try {
+    await request<null>('/api/auth/logout', { method: 'POST' });
+  } finally {
+    accessToken = null;
+  }
 }
 
-export function updateBusinessProfile(
+export async function updateBusinessProfile(
   token: string,
   payload: Partial<Omit<BusinessProfile, 'id'>>,
-): Promise<{ business: BusinessProfile }> {
-  return request<{ business: BusinessProfile }>(
-    '/api/business',
+): Promise<BusinessProfile> {
+  const business = await request<BusinessResponse>(
+    '/api/businesses/me',
     {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
+      method: 'PUT',
+      body: JSON.stringify({
+        businessName: payload.name,
+        businessType: payload.type,
+        phone: payload.phone,
+        address: payload.streetAddress,
+        city: payload.city,
+        state: payload.state,
+        pincode: payload.zipCode,
+        canBuy: payload.canBuy,
+        canSell: payload.canSell,
+      }),
     },
     token,
   );
+  return toBusinessProfile(business);
 }
 
 export function fetchListings(
   token: string,
-  mode: AccountRole,
+  mode: WorkspaceMode,
 ): Promise<{ listings: SurplusListing[] }> {
   return request<{ listings: SurplusListing[] }>(
     `/api/listings?mode=${encodeURIComponent(mode)}`,
@@ -171,7 +388,7 @@ export function deleteListing(
 
 export function fetchOrders(
   token: string,
-  mode: AccountRole,
+  mode: WorkspaceMode,
 ): Promise<{ orders: PurchaseOrder[] }> {
   return request<{ orders: PurchaseOrder[] }>(
     `/api/orders?mode=${encodeURIComponent(mode)}`,

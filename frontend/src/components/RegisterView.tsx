@@ -9,7 +9,7 @@ import {
   Warehouse,
 } from 'lucide-react';
 import { registerBusiness } from '../api';
-import type { AccountRole, AuthSession, BusinessType } from '../types';
+import type { AuthSession, BusinessType } from '../types';
 
 interface RegisterViewProps {
   onSuccess: (session: AuthSession) => void;
@@ -28,7 +28,6 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
   onSuccess,
   onNavigateLogin,
 }) => {
-  const [role, setRole] = useState<AccountRole>('SELLER');
   const [fullName, setFullName] = useState('');
   const [workEmail, setWorkEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -45,6 +44,8 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
   const [zipCode, setZipCode] = useState('');
+  const [canBuy, setCanBuy] = useState(false);
+  const [canSell, setCanSell] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -57,23 +58,25 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
       setErrorMessage('Password must be at least 8 characters long.');
       return;
     }
-
     setSubmitting(true);
     try {
       const session = await registerBusiness({
-        role,
         fullName,
-        workEmail,
+        email: workEmail,
         phone,
         password,
-        businessName,
-        businessType,
-        businessEmail,
-        businessPhone,
-        streetAddress,
-        city,
-        state,
-        zipCode,
+        business: {
+          businessName,
+          businessType,
+          email: businessEmail,
+          phone: businessPhone,
+          address: streetAddress,
+          city,
+          state,
+          pincode: zipCode,
+          canBuy,
+          canSell,
+        },
       });
       onSuccess(session);
     } catch (err) {
@@ -127,32 +130,31 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               Create Business Account
             </h1>
             <p className="font-body text-[14px] leading-[20px] text-on-surface-variant">
-              Register your organization to buy and sell surplus inventory on
-              ShelfSense. You can switch between Seller and Buyer modes anytime after
-              signing in.
+              Register your organization and enable the business capabilities it
+              needs. A business can buy, sell, or do both.
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-            {/* Section 1: Role Selection */}
+            {/* Section 1: Business Capabilities */}
             <section className="bg-surface border border-outline-variant rounded-md p-6 shadow-sm flex flex-col gap-4">
               <header className="flex flex-col gap-1">
                 <h2 className="font-title text-[18px] leading-[24px] tracking-[-0.15px] font-semibold text-on-surface">
-                  1. Select Starting Workspace Mode
+                  1. Business Capabilities (Optional)
                 </h2>
                 <p className="font-body text-[13px] leading-[18px] text-on-surface-variant">
-                  Choose which workspace opens after registration. Your account can
-                  switch between selling excess stock and buying lots anytime.
+                  Choose Buyer, Seller, both, or neither. You can enable or change
+                  these business capabilities later in your profile.
                 </p>
               </header>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <button
                   type="button"
-                  onClick={() => setRole('SELLER')}
-                  aria-pressed={role === 'SELLER'}
+                  onClick={() => setCanSell((enabled) => !enabled)}
+                  aria-pressed={canSell}
                   className={`text-left p-5 rounded-md transition-colors duration-120 flex flex-col gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                    role === 'SELLER'
+                    canSell
                       ? 'border-2 border-primary bg-primary-container'
                       : 'border border-outline-variant bg-surface hover:border-primary/50'
                   }`}
@@ -161,7 +163,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                     <div className="flex items-center gap-3">
                       <span
                         className={`w-9 h-9 rounded inline-flex items-center justify-center ${
-                          role === 'SELLER'
+                          canSell
                             ? 'bg-primary text-on-primary'
                             : 'bg-surface-container text-on-surface-variant'
                         }`}
@@ -170,15 +172,15 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                       </span>
                       <span
                         className={`font-title text-[16px] leading-[22px] font-semibold ${
-                          role === 'SELLER'
+                          canSell
                             ? 'text-on-primary-container'
                             : 'text-on-surface'
                         }`}
                       >
-                        SELLER
+                        Selling
                       </span>
                     </div>
-                    {role === 'SELLER' ? (
+                    {canSell ? (
                       <CheckCircle2
                         className="w-[22px] h-[22px] text-primary"
                         aria-hidden="true"
@@ -192,7 +194,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                   </div>
                   <p
                     className={`font-body text-[13px] leading-[18px] ${
-                      role === 'SELLER'
+                      canSell
                         ? 'text-on-primary-container'
                         : 'text-on-surface-variant'
                     }`}
@@ -204,10 +206,10 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => setRole('BUYER')}
-                  aria-pressed={role === 'BUYER'}
+                  onClick={() => setCanBuy((enabled) => !enabled)}
+                  aria-pressed={canBuy}
                   className={`text-left p-5 rounded-md transition-colors duration-120 flex flex-col gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                    role === 'BUYER'
+                    canBuy
                       ? 'border-2 border-primary bg-primary-container'
                       : 'border border-outline-variant bg-surface hover:border-primary/50'
                   }`}
@@ -216,7 +218,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                     <div className="flex items-center gap-3">
                       <span
                         className={`w-9 h-9 rounded inline-flex items-center justify-center ${
-                          role === 'BUYER'
+                          canBuy
                             ? 'bg-primary text-on-primary'
                             : 'bg-surface-container text-on-surface-variant'
                         }`}
@@ -225,15 +227,15 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                       </span>
                       <span
                         className={`font-title text-[16px] leading-[22px] font-semibold ${
-                          role === 'BUYER'
+                          canBuy
                             ? 'text-on-primary-container'
                             : 'text-on-surface'
                         }`}
                       >
-                        BUYER
+                        Buying
                       </span>
                     </div>
-                    {role === 'BUYER' ? (
+                    {canBuy ? (
                       <CheckCircle2
                         className="w-[22px] h-[22px] text-primary"
                         aria-hidden="true"
@@ -247,7 +249,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                   </div>
                   <p
                     className={`font-body text-[13px] leading-[18px] ${
-                      role === 'BUYER'
+                      canBuy
                         ? 'text-on-primary-container'
                         : 'text-on-surface-variant'
                     }`}
@@ -486,11 +488,15 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
               <span className="font-body text-[13px] leading-[18px] text-on-surface-variant">
-                Starting in{' '}
+                Enabled business capabilities:{' '}
                 <span className="font-mono text-[12px] font-medium text-on-surface">
-                  {role}
+                  {[
+                    canBuy ? 'Buying' : null,
+                    canSell ? 'Selling' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' and ')}
                 </span>{' '}
-                mode · Switchable anytime after sign in
               </span>
               <button
                 type="submit"

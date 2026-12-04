@@ -4,9 +4,9 @@ import { updateBusinessProfile } from '../api';
 import type { BusinessProfile, BusinessType } from '../types';
 
 interface OrganizationProfilePanelProps {
-  token: string;
+  accessToken: string;
   business: BusinessProfile;
-  role: 'SELLER' | 'BUYER';
+  role: 'SELLER' | 'BUYER' | null;
   onUpdated: (business: BusinessProfile) => void;
 }
 
@@ -19,19 +19,20 @@ const BUSINESS_TYPES: BusinessType[] = [
 ];
 
 export const OrganizationProfilePanel: React.FC<OrganizationProfilePanelProps> = ({
-  token,
+  accessToken,
   business,
   role,
   onUpdated,
 }) => {
   const [name, setName] = useState(business.name);
   const [type, setType] = useState<BusinessType>(business.type);
-  const [email, setEmail] = useState(business.email);
   const [phone, setPhone] = useState(business.phone);
   const [streetAddress, setStreetAddress] = useState(business.streetAddress);
   const [city, setCity] = useState(business.city);
   const [state, setState] = useState(business.state);
   const [zipCode, setZipCode] = useState(business.zipCode);
+  const [canBuy, setCanBuy] = useState(business.canBuy);
+  const [canSell, setCanSell] = useState(business.canSell);
 
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -43,17 +44,18 @@ export const OrganizationProfilePanel: React.FC<OrganizationProfilePanelProps> =
     setSavedNotice(false);
     setError(null);
     try {
-      const res = await updateBusinessProfile(token, {
+      const updatedBusiness = await updateBusinessProfile(accessToken, {
         name,
         type,
-        email,
         phone,
         streetAddress,
         city,
         state,
         zipCode,
+        canBuy,
+        canSell,
       });
-      onUpdated(res.business);
+      onUpdated(updatedBusiness);
       setSavedNotice(true);
     } catch (err) {
       setError(
@@ -71,9 +73,15 @@ export const OrganizationProfilePanel: React.FC<OrganizationProfilePanelProps> =
           Organization Profile
         </h2>
         <p className="font-body text-[14px] leading-[20px] text-on-surface-variant">
-          Currently viewing in {role === 'SELLER' ? 'Seller' : 'Buyer'} mode. Your
-          organization profile applies to both surplus listings you publish and bulk
-          orders you place.
+          {role ? (
+            <>
+              Currently viewing in {role === 'SELLER' ? 'Seller' : 'Buyer'} mode.
+              Your organization profile applies to both surplus listings you
+              publish and bulk orders you place.
+            </>
+          ) : (
+            'Choose whether this business can buy, sell, both, or neither. You can enable or change capabilities here at any time.'
+          )}
         </p>
       </div>
 
@@ -114,13 +122,12 @@ export const OrganizationProfilePanel: React.FC<OrganizationProfilePanelProps> =
 
           <label className="flex flex-col gap-1.5">
             <span className="font-label text-[12px] leading-[16px] font-medium text-on-surface">
-              Business Email
+              Business Email (read-only)
             </span>
             <input
               type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              readOnly
+              value={business.email}
               className="w-full px-3.5 py-2.5 rounded bg-surface border border-outline-variant text-[14px] leading-[20px] text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
             />
           </label>
@@ -137,6 +144,32 @@ export const OrganizationProfilePanel: React.FC<OrganizationProfilePanelProps> =
               className="w-full px-3.5 py-2.5 rounded bg-surface border border-outline-variant text-[14px] leading-[20px] text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none tabular-nums"
             />
           </label>
+
+          <fieldset className="md:col-span-2 flex flex-col gap-3">
+            <legend className="font-label text-[12px] leading-[16px] font-medium text-on-surface">
+              Business Capabilities
+            </legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="flex items-center gap-3 p-3 rounded border border-outline-variant">
+                <input
+                  type="checkbox"
+                  checked={canBuy}
+                  onChange={(event) => setCanBuy(event.target.checked)}
+                  className="accent-primary"
+                />
+                <span className="text-[14px] text-on-surface">Can buy</span>
+              </label>
+              <label className="flex items-center gap-3 p-3 rounded border border-outline-variant">
+                <input
+                  type="checkbox"
+                  checked={canSell}
+                  onChange={(event) => setCanSell(event.target.checked)}
+                  className="accent-primary"
+                />
+                <span className="text-[14px] text-on-surface">Can sell</span>
+              </label>
+            </div>
+          </fieldset>
 
           <label className="flex flex-col gap-1.5 md:col-span-2">
             <span className="font-label text-[12px] leading-[16px] font-medium text-on-surface">

@@ -1,4 +1,5 @@
-export type AccountRole = 'SELLER' | 'BUYER';
+export type WorkspaceMode = 'SELLER' | 'BUYER';
+export type UserRole = 'USER' | 'ADMIN';
 
 export type BusinessType =
   | 'Wholesale Distributor'
@@ -33,20 +34,20 @@ export interface BusinessProfile {
   city: string;
   state: string;
   zipCode: string;
+  canBuy: boolean;
+  canSell: boolean;
 }
 
 export interface UserAccount {
   id: string;
-  role: AccountRole;
+  role: UserRole;
   fullName: string;
   workEmail: string;
-  phone: string;
   businessId: string;
-  createdAt: string;
 }
 
 export interface AuthSession {
-  token: string;
+  accessToken: string;
   user: UserAccount;
   business: BusinessProfile;
 }
