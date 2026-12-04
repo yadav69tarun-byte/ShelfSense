@@ -102,7 +102,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                 ShelfSense
               </span>
               <p className="font-body text-[13px] leading-[18px] text-on-surface-variant hidden sm:block">
-                Turn Surplus Into Opportunity.
+                Turn Extra Stock Into Opportunity.
               </p>
             </div>
           </div>
@@ -199,7 +199,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                         : 'text-on-surface-variant'
                     }`}
                   >
-                    Manage warehouse inventory, publish discounted surplus listings, and
+                    Manage warehouse inventory, list discounted Extra Stock, and
                     accept or fulfill incoming B2B orders.
                   </p>
                 </button>
@@ -254,7 +254,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                         : 'text-on-surface-variant'
                     }`}
                   >
-                    Discover verified surplus wholesale lots, place bulk orders at
+                    Discover verified Extra Stock listings, place bulk orders at
                     discounted rates, and track order progress.
                   </p>
                 </button>

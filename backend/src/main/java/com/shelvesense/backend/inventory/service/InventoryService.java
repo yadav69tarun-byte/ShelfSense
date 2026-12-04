@@ -53,7 +53,7 @@ public class InventoryService {
     @Transactional
     public InventoryResponse create(InventoryRequest request, User user) {
         Business business = products.requireSeller(user);
-        Product product = products.resolveForInventory(request.product(), user);
+        Product product = products.findOwnedProduct(request.productId(), business);
         if (inventory.existsByBusinessIdAndProductIdAndBatchNumberIgnoreCase(
                 business.getId(), product.getId(), request.batchNumber().strip())) {
             throw new ApiException(HttpStatus.CONFLICT, "This product batch is already in inventory");
@@ -69,7 +69,7 @@ public class InventoryService {
     @Transactional
     public InventoryResponse update(UUID id, InventoryRequest request, User user) {
         InventoryItem item = ownedItemForUpdate(id, user);
-        Product product = products.resolveForInventory(request.product(), user);
+        Product product = products.findOwnedProduct(request.productId(), item.getBusiness());
         if (listings.existsByInventoryItemId(id) && !item.getProduct().getId().equals(product.getId())) {
             throw new ApiException(HttpStatus.CONFLICT, "Inventory product cannot change while listings reference it");
         }

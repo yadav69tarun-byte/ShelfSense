@@ -152,7 +152,9 @@ public class SurplusListingService {
         listing.setQuantityAvailable(request.quantityAvailable());
         applyPricing(listing, item.getUnitPrice(), request.discountedPrice());
         listing.setReason(request.reason());
-        if (request.imageUrl() != null) {
+        if (Boolean.TRUE.equals(request.removeImage())) {
+            listing.setImageUrl(null);
+        } else if (request.imageUrl() != null) {
             listing.setImageUrl(request.imageUrl());
         }
         listing.setExpiryDate(item.getExpiryDate());

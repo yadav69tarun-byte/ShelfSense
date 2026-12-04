@@ -23,7 +23,8 @@ To start the Vite development server:
 npm.cmd run dev
 ```
 
-The server listens on port 5173. It proxies `/api` and `/uploads` to
+The server listens on port 5173. It proxies `/api`, `/products`, `/inventory`,
+and `/uploads` to
 `http://localhost:8080` by default. Set `VITE_API_PROXY_TARGET` when the backend
 uses a different address. The backend must be started separately.
 

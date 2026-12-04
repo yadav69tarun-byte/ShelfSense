@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   ClipboardList,
@@ -14,15 +14,17 @@ import {
 import {
   createListing,
   deleteListing,
+  fetchInventory,
   fetchListings,
-  fetchOrders,
+  uploadImage,
+  updateListingStatus,
   updateListing,
   updateOrderStatus,
 } from '../api';
 import type {
   AuthSession,
   BusinessProfile,
-  ListingCategory,
+  InventoryItem,
   ListingStatus,
   OrderStatus,
   PurchaseOrder,
@@ -32,6 +34,7 @@ import type {
 import { AppShell, NavItem } from './AppShell';
 import { LotImage } from './LotImage';
 import { OrganizationProfilePanel } from './OrganizationProfilePanel';
+import { SellerCatalogManager } from './SellerCatalogManager';
 import { ListingStatusIndicator, OrderStatusIndicator } from './StatusText';
 
 interface SellerWorkspaceProps {
@@ -43,36 +46,6 @@ interface SellerWorkspaceProps {
   onSignOut: () => void;
 }
 
-const IMAGE_PRESETS = [
-  {
-    label: 'Extra Virgin Olive Oil Cases',
-    url: '/src/assets/images/surplus_olive_oil_cases_1796201663993.jpg',
-  },
-  {
-    label: 'Whole Bean Coffee Crates',
-    url: '/src/assets/images/surplus_coffee_bags_1796201664218.jpg',
-  },
-  {
-    label: 'Organic Barista Oat Milk',
-    url: '/src/assets/images/surplus_oat_milk_cartons_1796201665637.jpg',
-  },
-  {
-    label: 'Artisan Dried Pasta Cases',
-    url: '/src/assets/images/surplus_artisan_pasta_1796201665610.jpg',
-  },
-  {
-    label: 'Kraft Takeout Packaging',
-    url: '/src/assets/images/surplus_kraft_packaging_1796201664671.jpg',
-  },
-];
-
-const CATEGORIES: ListingCategory[] = [
-  'Oils & Condiments',
-  'Coffee & Beverages',
-  'Pantry & Dry Goods',
-  'Packaging & Supplies',
-];
-
 function formatCurrency(value: number): string {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -80,6 +53,9 @@ function formatCurrency(value: number): string {
     maximumFractionDigits: 2,
   }).format(value);
 }
+
+const SUPPORTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png']);
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 
 export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
   session,
@@ -93,6 +69,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
     'inventory',
   );
   const [listings, setListings] = useState<SurplusListing[]>([]);
+  const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -102,37 +79,41 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
   const [statusFilter, setStatusFilter] = useState<'ALL' | ListingStatus>('ALL');
   const [orderStatusFilter, setOrderStatusFilter] = useState<'ALL' | OrderStatus>('ALL');
 
-  // Create / Edit Lot Modal State
+  // Create / Edit Extra Stock Listing Modal State
   const [modalOpen, setModalOpen] = useState(false);
   const [editingLot, setEditingLot] = useState<SurplusListing | null>(null);
-  const [formTitle, setFormTitle] = useState('');
-  const [formSku, setFormSku] = useState('');
-  const [formCategory, setFormCategory] =
-    useState<ListingCategory>('Oils & Condiments');
-  const [formImageUrl, setFormImageUrl] = useState(IMAGE_PRESETS[0].url);
-  const [formUnitLabel, setFormUnitLabel] = useState('Case (12 units)');
-  const [formQty, setFormQty] = useState('40');
-  const [formMoq, setFormMoq] = useState('5');
-  const [formOriginalPrice, setFormOriginalPrice] = useState('120');
-  const [formSurplusPrice, setFormSurplusPrice] = useState('68');
-  const [formBestByDate, setFormBestByDate] = useState('2027-09-30');
-  const [formWarehouse, setFormWarehouse] = useState('');
-  const [formDescription, setFormDescription] = useState('');
+  const [formInventoryId, setFormInventoryId] = useState('');
+  const [formQty, setFormQty] = useState('');
+  const [formDiscountedPrice, setFormDiscountedPrice] = useState('');
+  const [formImageUrl, setFormImageUrl] = useState<string | null>(null);
+  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
+  const [removeImage, setRemoveImage] = useState(false);
+  const [formReason, setFormReason] = useState('');
   const [formSaving, setFormSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const [busyId, setBusyId] = useState<string | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!selectedImageFile) return;
+    const previewUrl = URL.createObjectURL(selectedImageFile);
+    setImagePreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [selectedImageFile]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [lotRes, orderRes] = await Promise.all([
+      const [lotRes, inventoryRes] = await Promise.all([
         fetchListings(session.accessToken, 'SELLER'),
-        fetchOrders(session.accessToken, 'SELLER'),
+        fetchInventory(session.accessToken),
       ]);
       setListings(lotRes.listings);
-      setOrders(orderRes.orders);
+      setInventoryItems(inventoryRes);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load workspace data.');
     } finally {
@@ -146,36 +127,35 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
 
   const openCreateModal = () => {
     setEditingLot(null);
-    setFormTitle('');
-    setFormSku('');
-    setFormCategory('Oils & Condiments');
-    setFormImageUrl(IMAGE_PRESETS[0].url);
-    setFormUnitLabel('Case (12 units)');
-    setFormQty('40');
-    setFormMoq('5');
-    setFormOriginalPrice('120');
-    setFormSurplusPrice('68');
-    setFormBestByDate('2027-09-30');
-    setFormWarehouse(`${session.business.city} Main Warehouse`);
-    setFormDescription('');
+    const firstInventory = inventoryItems.find(
+      (item) => getAvailableQuantity(item.id) > 0,
+    );
+    setFormInventoryId(firstInventory?.id ?? '');
+    setFormQty(firstInventory ? String(getAvailableQuantity(firstInventory.id)) : '');
+    setFormDiscountedPrice(firstInventory ? String(firstInventory.unitPrice) : '');
+    setFormImageUrl(null);
+    setSelectedImageFile(null);
+    setImagePreview(firstInventory?.product.imageUrl ?? null);
+    setUploadedImageUrl(null);
+    setRemoveImage(false);
+    if (imageInputRef.current) imageInputRef.current.value = '';
+    setFormReason('');
     setFormError(null);
     setModalOpen(true);
   };
 
   const openEditModal = (lot: SurplusListing) => {
     setEditingLot(lot);
-    setFormTitle(lot.title);
-    setFormSku(lot.sku);
-    setFormCategory(lot.category);
-    setFormImageUrl(lot.imageUrl);
-    setFormUnitLabel(lot.unitLabel);
+    setFormInventoryId(lot.inventoryItemId);
     setFormQty(String(lot.quantityAvailable));
-    setFormMoq(String(lot.minOrderQty));
-    setFormOriginalPrice(String(lot.originalPrice));
-    setFormSurplusPrice(String(lot.surplusPrice));
-    setFormBestByDate(lot.bestByDate);
-    setFormWarehouse(lot.warehouseLocation);
-    setFormDescription(lot.description);
+    setFormDiscountedPrice(String(lot.discountedPrice));
+    setFormImageUrl(lot.imageUrl);
+    setSelectedImageFile(null);
+    setImagePreview(lot.imageUrl ?? lot.product.imageUrl ?? null);
+    setUploadedImageUrl(null);
+    setRemoveImage(false);
+    if (imageInputRef.current) imageInputRef.current.value = '';
+    setFormReason(lot.reason);
     setFormError(null);
     setModalOpen(true);
   };
@@ -185,59 +165,133 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
     setFormError(null);
     setFormSaving(true);
     try {
-      const quantityAvailable = Number.parseInt(formQty, 10);
-      const minOrderQty = Number.parseInt(formMoq, 10);
-      const originalPrice = Number.parseFloat(formOriginalPrice);
-      const surplusPrice = Number.parseFloat(formSurplusPrice);
+      const quantityAvailable = Number.parseFloat(formQty);
+      const discountedPrice = Number.parseFloat(formDiscountedPrice);
+      const selectedInventory = inventoryItems.find(
+        (item) => item.id === formInventoryId,
+      );
+      if (!Number.isFinite(quantityAvailable) || quantityAvailable <= 0) {
+        throw new Error('Enter a quantity greater than zero.');
+      }
+      if (!Number.isFinite(discountedPrice) || discountedPrice <= 0) {
+        throw new Error('Enter a discounted price greater than zero.');
+      }
+      if (!formReason.trim()) {
+        throw new Error('Enter a reason for the Extra Stock listing.');
+      }
+      if (!selectedInventory) {
+        throw new Error('Select an inventory batch for this listing.');
+      }
+      const maxQuantity = getAvailableQuantity(
+        selectedInventory.id,
+        editingLot?.id,
+      );
+      if (quantityAvailable > maxQuantity) {
+        throw new Error(
+          `Only ${maxQuantity} units are available for this inventory batch.`,
+        );
+      }
+      if (discountedPrice > selectedInventory.unitPrice) {
+        throw new Error('The discounted price cannot exceed the inventory unit price.');
+      }
+
+      const imageUrl = selectedImageFile
+        ? uploadedImageUrl ?? (await uploadImage(session.accessToken, selectedImageFile))
+        : formImageUrl;
+      if (selectedImageFile && !uploadedImageUrl) {
+        setUploadedImageUrl(imageUrl);
+      }
 
       if (editingLot) {
-        const res = await updateListing(session.accessToken, editingLot.id, {
-          title: formTitle,
-          description: formDescription,
-          warehouseLocation: formWarehouse,
+        const saved = await updateListing(session.accessToken, editingLot.id, {
           quantityAvailable,
-          surplusPrice,
+          discountedPrice,
+          reason: formReason.trim(),
+          imageUrl,
+          removeImage,
         });
         setListings((prev) =>
-          prev.map((item) => (item.id === res.listing.id ? res.listing : item)),
+          prev.map((item) => (item.id === saved.id ? saved : item)),
         );
       } else {
-        const res = await createListing(session.accessToken, {
-          title: formTitle,
-          sku: formSku,
-          category: formCategory,
-          description: formDescription,
-          imageUrl: formImageUrl,
-          unitLabel: formUnitLabel,
+        const saved = await createListing(session.accessToken, {
+          inventoryItemId: selectedInventory.id,
           quantityAvailable,
-          minOrderQty,
-          originalPrice,
-          surplusPrice,
-          bestByDate: formBestByDate,
-          warehouseLocation: formWarehouse,
+          discountedPrice,
+          reason: formReason.trim(),
+          imageUrl,
         });
-        setListings((prev) => [res.listing, ...prev]);
+        setListings((prev) => [saved, ...prev]);
       }
       setModalOpen(false);
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : 'Unable to save surplus lot.',
+        err instanceof Error ? err.message : 'Unable to save Extra Stock listing.',
       );
     } finally {
       setFormSaving(false);
     }
   };
 
+  const handleImageSelection = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+    if (
+      !SUPPORTED_IMAGE_TYPES.has(file.type) ||
+      !['.jpg', '.jpeg', '.png'].includes(extension)
+    ) {
+      setSelectedImageFile(null);
+      const productImage =
+        inventoryItems.find((item) => item.id === formInventoryId)?.product.imageUrl ??
+        null;
+      setImagePreview(formImageUrl ?? productImage);
+      setUploadedImageUrl(null);
+      setFormError('Choose a valid JPEG or PNG image.');
+      event.target.value = '';
+      return;
+    }
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
+      setSelectedImageFile(null);
+      const productImage =
+        inventoryItems.find((item) => item.id === formInventoryId)?.product.imageUrl ??
+        null;
+      setImagePreview(formImageUrl ?? productImage);
+      setUploadedImageUrl(null);
+      setFormError('Image files must be 5 MB or smaller.');
+      event.target.value = '';
+      return;
+    }
+    setFormError(null);
+    setUploadedImageUrl(null);
+    setRemoveImage(false);
+    setSelectedImageFile(file);
+  };
+
+  const handleRemoveListingImage = () => {
+    setSelectedImageFile(null);
+    setUploadedImageUrl(null);
+    setFormImageUrl(null);
+    setRemoveImage(Boolean(editingLot?.imageUrl));
+    setImagePreview(
+      inventoryItems.find((item) => item.id === formInventoryId)?.product.imageUrl ??
+        null,
+    );
+    if (imageInputRef.current) imageInputRef.current.value = '';
+  };
+
   const handleTogglePause = async (lot: SurplusListing) => {
     setBusyId(lot.id);
     try {
-      const nextStatus: ListingStatus =
+      const nextStatus: Extract<ListingStatus, 'ACTIVE' | 'PAUSED'> =
         lot.status === 'PAUSED' ? 'ACTIVE' : 'PAUSED';
-      const res = await updateListing(session.accessToken, lot.id, {
-        status: nextStatus,
-      });
+      const saved = await updateListingStatus(
+        session.accessToken,
+        lot.id,
+        nextStatus,
+      );
       setListings((prev) =>
-        prev.map((item) => (item.id === res.listing.id ? res.listing : item)),
+        prev.map((item) => (item.id === saved.id ? saved : item)),
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update listing.');
@@ -256,6 +310,23 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
     } finally {
       setBusyId(null);
     }
+  };
+
+  const getAvailableQuantity = (
+    inventoryItemId: string,
+    excludeListingId?: string,
+  ): number => {
+    const inventoryItem = inventoryItems.find((item) => item.id === inventoryItemId);
+    if (!inventoryItem) return 0;
+    const activeListedQuantity = listings
+      .filter(
+        (listing) =>
+          listing.inventoryItemId === inventoryItemId &&
+          listing.status === 'ACTIVE' &&
+          listing.id !== excludeListingId,
+      )
+      .reduce((sum, listing) => sum + listing.quantityAvailable, 0);
+    return Math.max(0, inventoryItem.quantity - activeListedQuantity);
   };
 
   const handleOrderTransition = async (orderId: string, status: OrderStatus) => {
@@ -283,10 +354,9 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
       if (statusFilter !== 'ALL' && lot.status !== statusFilter) return false;
       if (!q) return true;
       return (
-        lot.title.toLowerCase().includes(q) ||
-        lot.sku.toLowerCase().includes(q) ||
-        lot.category.toLowerCase().includes(q) ||
-        lot.warehouseLocation.toLowerCase().includes(q)
+        lot.product.name.toLowerCase().includes(q) ||
+        lot.product.sku.toLowerCase().includes(q) ||
+        lot.product.category.toLowerCase().includes(q)
       );
     });
   }, [listings, searchQuery, statusFilter]);
@@ -297,18 +367,13 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
   }, [orders, orderStatusFilter]);
 
   const metrics = useMemo(() => {
-    const activeLots = listings.filter(
-      (l) => l.status === 'ACTIVE' || l.status === 'LOW_STOCK',
-    ).length;
+    const activeLots = listings.filter((listing) => listing.status === 'ACTIVE').length;
     const totalUnits = listings.reduce((sum, l) => sum + l.quantityAvailable, 0);
     const avgDiscount =
       listings.length > 0
         ? Math.round(
-            listings.reduce(
-              (sum, l) =>
-                sum + ((l.originalPrice - l.surplusPrice) / l.originalPrice) * 100,
-              0,
-            ) / listings.length,
+            listings.reduce((sum, listing) => sum + listing.discountPercentage, 0) /
+              listings.length,
           )
         : 0;
     const activeOrderRevenue = orders
@@ -322,7 +387,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
   const navItems: NavItem[] = [
     {
       id: 'inventory',
-      label: 'Inventory & Lots',
+      label: 'Products, Inventory & Extra Stock Listings',
       icon: <Package className="w-4 h-4" aria-hidden="true" />,
       count: listings.length,
     },
@@ -341,7 +406,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
 
   const breadcrumbTitle =
     activeTab === 'inventory'
-      ? 'Inventory & Surplus Lots'
+      ? 'Inventory & Extra Stock Listings'
       : activeTab === 'orders'
         ? 'Incoming B2B Orders'
         : 'Organization Profile';
@@ -361,10 +426,11 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded bg-primary text-on-primary hover:bg-primary-dark font-label text-[13px] font-medium transition-colors duration-120 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                disabled={!inventoryItems.some((item) => getAvailableQuantity(item.id) > 0)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded bg-primary text-on-primary hover:bg-primary-dark disabled:opacity-50 font-label text-[13px] font-medium transition-colors duration-120 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Publish Surplus Lot</span>
+            <span>List Extra Stock</span>
           </button>
         ) : undefined
       }
@@ -404,7 +470,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
               <div className="bg-surface border border-outline-variant rounded-md p-5">
                 <p className="text-[12px] leading-[16px] font-medium text-on-surface-variant">
-                  Active Surplus Lots
+                  Active Extra Stock Listings
                 </p>
                 <p className="font-title text-[24px] leading-[32px] font-semibold text-on-surface tabular-nums mt-1">
                   {metrics.activeLots}
@@ -447,7 +513,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search SKU, product title, or warehouse bay..."
+                  placeholder="Search SKU (Stock Keeping Unit), product title, or warehouse bay..."
                   className="w-full pl-10 pr-4 py-2 rounded bg-surface border border-outline-variant text-[14px] text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
                 />
               </div>
@@ -455,11 +521,12 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
               <div className="flex items-center gap-1 p-1 bg-surface-container rounded-md overflow-x-auto">
                 {(
                   [
-                    ['ALL', 'All Lots'],
+                    ['ALL', 'All Listings'],
                     ['ACTIVE', 'Active'],
-                    ['LOW_STOCK', 'Low Stock'],
                     ['PAUSED', 'Paused'],
                     ['SOLD_OUT', 'Sold Out'],
+                    ['EXPIRED', 'Expired'],
+                    ['CANCELLED', 'Cancelled'],
                   ] as const
                 ).map(([val, label]) => (
                   <button
@@ -478,7 +545,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
               </div>
             </div>
 
-            {/* Inventory Table */}
+            {/* Extra Stock Listings */}
             <div className="bg-surface border border-outline-variant rounded-md overflow-hidden">
               {loading ? (
                 <div className="p-6 flex flex-col gap-4">
@@ -494,12 +561,12 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
                   <Package className="w-10 h-10 text-outline" aria-hidden="true" />
                   <h2 className="font-title text-[16px] font-semibold text-on-surface">
                     {listings.length === 0
-                      ? 'No surplus lots published yet'
-                      : 'No lots match your current filters'}
+                      ? 'No Extra Stock listings published yet'
+                      : 'No listings match your current filters'}
                   </h2>
                   <p className="text-[14px] text-on-surface-variant max-w-md">
                     {listings.length === 0
-                      ? 'Publish your first discounted warehouse lot to start receiving bulk purchase orders from verified buyers.'
+                      ? 'List your first discounted extra stock to start receiving bulk purchase orders from verified buyers.'
                       : 'Try clearing your search query or switching the status filter.'}
                   </p>
                   {listings.length === 0 && (
@@ -509,7 +576,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
                       className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded bg-primary text-on-primary hover:bg-primary-dark font-label text-[14px] font-medium transition-colors"
                     >
                       <Plus className="w-4 h-4" aria-hidden="true" />
-                      <span>Publish First Surplus Lot</span>
+                      <span>List Extra Stock</span>
                     </button>
                   )}
                 </div>
@@ -518,22 +585,17 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-outline-variant bg-surface-container-low text-[12px] font-medium text-on-surface-variant">
-                        <th className="py-3 px-4">Lot & SKU</th>
-                        <th className="py-3 px-4">Category & Bay</th>
+                        <th className="py-3 px-4">Product & SKU (Stock Keeping Unit)</th>
+                        <th className="py-3 px-4">Category & Reason</th>
                         <th className="py-3 px-4 text-right">Available</th>
-                        <th className="py-3 px-4 text-right">Surplus Price</th>
-                        <th className="py-3 px-4">Best-By</th>
+                        <th className="py-3 px-4 text-right">Extra Stock Price</th>
+                        <th className="py-3 px-4">Expiry</th>
                         <th className="py-3 px-4">Status</th>
                         <th className="py-3 px-4 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-outline-variant text-[14px]">
                       {filteredListings.map((lot) => {
-                        const discountPct = Math.round(
-                          ((lot.originalPrice - lot.surplusPrice) /
-                            lot.originalPrice) *
-                            100,
-                        );
                         return (
                           <tr
                             key={lot.id}
@@ -542,22 +604,31 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
                             <td className="py-3.5 px-4">
                               <div className="flex items-center gap-3 min-w-[260px]">
                                 <div className="w-12 h-9 rounded overflow-hidden border border-outline-variant shrink-0">
-                                  <LotImage src={lot.imageUrl} alt={lot.title} />
+                                  <LotImage
+                                    src={lot.imageUrl ?? lot.product.imageUrl ?? ''}
+                                    alt={lot.product.name}
+                                  />
                                 </div>
                                 <div className="min-w-0">
                                   <p className="font-medium text-on-surface truncate max-w-[280px]">
-                                    {lot.title}
+                                    {lot.product.name}
                                   </p>
                                   <p className="font-mono text-[12px] text-on-surface-variant">
-                                    {lot.sku} · {lot.unitLabel}
+                                    <span
+                                      title="SKU (Stock Keeping Unit)"
+                                      aria-label={`SKU (Stock Keeping Unit): ${lot.product.sku}`}
+                                    >
+                                      {lot.product.sku}
+                                    </span>{' '}
+                                    · {lot.product.unit}
                                   </p>
                                 </div>
                               </div>
                             </td>
                             <td className="py-3.5 px-4 whitespace-nowrap">
-                              <p className="text-on-surface">{lot.category}</p>
+                              <p className="text-on-surface">{lot.product.category}</p>
                               <p className="text-[12px] text-on-surface-variant">
-                                {lot.warehouseLocation}
+                                {lot.reason}
                               </p>
                             </td>
                             <td className="py-3.5 px-4 text-right tabular-nums whitespace-nowrap">
@@ -565,22 +636,22 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
                                 {lot.quantityAvailable}
                               </p>
                               <p className="text-[12px] text-on-surface-variant">
-                                MOQ {lot.minOrderQty}
+                                {lot.product.unit}
                               </p>
                             </td>
                             <td className="py-3.5 px-4 text-right tabular-nums whitespace-nowrap">
                               <p className="font-semibold text-primary">
-                                {formatCurrency(lot.surplusPrice)}
+                                {formatCurrency(lot.discountedPrice)}
                               </p>
                               <p className="text-[12px] text-on-surface-variant">
                                 <span className="line-through">
                                   {formatCurrency(lot.originalPrice)}
                                 </span>{' '}
-                                · {discountPct}% off
+                                · {Math.round(lot.discountPercentage)}% off
                               </p>
                             </td>
                             <td className="py-3.5 px-4 font-mono text-[13px] text-on-surface-variant tabular-nums whitespace-nowrap">
-                              {lot.bestByDate}
+                              {lot.expiryDate ?? '—'}
                             </td>
                             <td className="py-3.5 px-4">
                               <ListingStatusIndicator status={lot.status} />
@@ -589,14 +660,17 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
                               <div className="inline-flex items-center gap-1.5">
                                 <button
                                   type="button"
+                                  disabled={
+                                    lot.status !== 'ACTIVE' && lot.status !== 'PAUSED'
+                                  }
                                   onClick={() => openEditModal(lot)}
-                                  title="Edit lot"
-                                  aria-label={`Edit ${lot.title}`}
-                                  className="p-2 rounded border border-outline-variant text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
+                                  title="Edit listing"
+                                  aria-label={`Edit ${lot.product.name}`}
+                                  className="p-2 rounded border border-outline-variant text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors disabled:opacity-40"
                                 >
                                   <Edit3 className="w-4 h-4" aria-hidden="true" />
                                 </button>
-                                {lot.status !== 'SOLD_OUT' && (
+                                {(lot.status === 'ACTIVE' || lot.status === 'PAUSED') && (
                                   <button
                                     type="button"
                                     disabled={busyId === lot.id}
@@ -608,8 +682,8 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
                                     }
                                     aria-label={
                                       lot.status === 'PAUSED'
-                                        ? `Resume ${lot.title}`
-                                        : `Pause ${lot.title}`
+                                        ? `Resume ${lot.product.name}`
+                                        : `Pause ${lot.product.name}`
                                     }
                                     className="p-2 rounded border border-outline-variant text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors disabled:opacity-50"
                                   >
@@ -624,8 +698,8 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
                                   type="button"
                                   disabled={busyId === lot.id}
                                   onClick={() => handleDeleteLot(lot)}
-                                  title="Delete lot"
-                                  aria-label={`Delete ${lot.title}`}
+                                  title="Delete listing"
+                                  aria-label={`Delete ${lot.product.name}`}
                                   className="p-2 rounded border border-outline-variant text-on-surface-variant hover:text-error hover:bg-error-container/50 transition-colors disabled:opacity-50"
                                 >
                                   <Trash2 className="w-4 h-4" aria-hidden="true" />
@@ -640,6 +714,11 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
                 </div>
               )}
             </div>
+            <SellerCatalogManager
+              session={session}
+              inventoryItems={inventoryItems}
+              onInventoryChanged={setInventoryItems}
+            />
           </>
         )}
 
@@ -693,7 +772,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
                     No incoming orders in this view
                   </h3>
                   <p className="text-[14px] text-on-surface-variant">
-                    Orders placed by B2B buyers on your active surplus lots appear here.
+                    Orders placed by B2B buyers on your active Extra Stock listings appear here.
                   </p>
                 </div>
               ) : (
@@ -703,7 +782,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
                       <tr className="border-b border-outline-variant bg-surface-container-low text-[12px] font-medium text-on-surface-variant">
                         <th className="py-3 px-4">Order #</th>
                         <th className="py-3 px-4">Buyer Organization</th>
-                        <th className="py-3 px-4">Lot & SKU</th>
+                        <th className="py-3 px-4">Listing & SKU (Stock Keeping Unit)</th>
                         <th className="py-3 px-4 text-right">Qty</th>
                         <th className="py-3 px-4 text-right">Total</th>
                         <th className="py-3 px-4">Status</th>
@@ -732,7 +811,12 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
                               {order.listingTitle}
                             </p>
                             <p className="font-mono text-[12px] text-on-surface-variant">
-                              {order.listingSku}
+                              <span
+                                title="SKU (Stock Keeping Unit)"
+                                aria-label={`SKU (Stock Keeping Unit): ${order.listingSku}`}
+                              >
+                                {order.listingSku}
+                              </span>
                             </p>
                           </td>
                           <td className="py-3.5 px-4 text-right tabular-nums whitespace-nowrap">
@@ -821,7 +905,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
         )}
       </div>
 
-      {/* Create / Edit Surplus Lot Modal */}
+      {/* Create / Edit Extra Stock Listing Modal */}
       {modalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-on-surface/40"
@@ -835,7 +919,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
                 id="lot-modal-title"
                 className="font-title text-[18px] font-semibold text-on-surface"
               >
-                {editingLot ? 'Update Surplus Lot' : 'Publish Surplus Wholesale Lot'}
+                {editingLot ? 'Update Extra Stock Listing' : 'List Extra Stock'}
               </h2>
               <button
                 type="button"
@@ -851,190 +935,145 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="flex flex-col gap-1.5 sm:col-span-2">
                   <span className="font-label text-[12px] font-medium text-on-surface">
-                    Lot Title
+                    Inventory Batch
                   </span>
-                  <input
-                    type="text"
+                  <select
                     required
-                    value={formTitle}
-                    onChange={(e) => setFormTitle(e.target.value)}
-                    placeholder="Cold-Pressed Extra Virgin Olive Oil (Case of 12 x 750ml)"
-                    className="w-full px-3.5 py-2 rounded bg-surface border border-outline-variant text-[14px] text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                  />
+                    disabled={Boolean(editingLot)}
+                    value={formInventoryId}
+                    onChange={(event) => {
+                      const selected = inventoryItems.find(
+                        (item) => item.id === event.target.value,
+                      );
+                      setFormInventoryId(event.target.value);
+                      setFormQty(
+                        selected
+                          ? String(getAvailableQuantity(selected.id))
+                          : '',
+                      );
+                      setFormDiscountedPrice(
+                        selected ? String(selected.unitPrice) : '',
+                      );
+                      setFormImageUrl(null);
+                      setSelectedImageFile(null);
+                      setImagePreview(selected?.product.imageUrl ?? null);
+                      setUploadedImageUrl(null);
+                      setRemoveImage(false);
+                      if (imageInputRef.current) imageInputRef.current.value = '';
+                    }}
+                    className="w-full px-3.5 py-2 rounded bg-surface border border-outline-variant text-[14px] text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:opacity-70"
+                  >
+                    {inventoryItems
+                      .filter(
+                        (item) =>
+                          getAvailableQuantity(item.id, editingLot?.id) > 0 ||
+                          item.id === editingLot?.inventoryItemId,
+                      )
+                      .map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.product.name} · {item.batchNumber} ·{' '}
+                          {getAvailableQuantity(item.id, editingLot?.id)}{' '}
+                          {item.product.unit} available
+                        </option>
+                      ))}
+                  </select>
                 </label>
-
-                {!editingLot && (
-                  <>
-                    <label className="flex flex-col gap-1.5">
-                      <span className="font-label text-[12px] font-medium text-on-surface">
-                        SKU Code
-                      </span>
-                      <input
-                        type="text"
-                        required
-                        value={formSku}
-                        onChange={(e) => setFormSku(e.target.value)}
-                        placeholder="VF-OIL-750-12"
-                        className="w-full px-3.5 py-2 rounded bg-surface border border-outline-variant text-[14px] font-mono text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                      />
-                    </label>
-
-                    <label className="flex flex-col gap-1.5">
-                      <span className="font-label text-[12px] font-medium text-on-surface">
-                        Category
-                      </span>
-                      <select
-                        value={formCategory}
-                        onChange={(e) =>
-                          setFormCategory(e.target.value as ListingCategory)
-                        }
-                        className="w-full px-3.5 py-2 rounded bg-surface border border-outline-variant text-[14px] text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                      >
-                        {CATEGORIES.map((cat) => (
-                          <option key={cat} value={cat}>
-                            {cat}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="flex flex-col gap-1.5">
-                      <span className="font-label text-[12px] font-medium text-on-surface">
-                        Unit Packaging
-                      </span>
-                      <input
-                        type="text"
-                        required
-                        value={formUnitLabel}
-                        onChange={(e) => setFormUnitLabel(e.target.value)}
-                        placeholder="Case (12 bottles)"
-                        className="w-full px-3.5 py-2 rounded bg-surface border border-outline-variant text-[14px] text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                      />
-                    </label>
-
-                    <label className="flex flex-col gap-1.5">
-                      <span className="font-label text-[12px] font-medium text-on-surface">
-                        Catalog Photo Preset
-                      </span>
-                      <select
-                        value={formImageUrl}
-                        onChange={(e) => setFormImageUrl(e.target.value)}
-                        className="w-full px-3.5 py-2 rounded bg-surface border border-outline-variant text-[14px] text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                      >
-                        {IMAGE_PRESETS.map((preset) => (
-                          <option key={preset.url} value={preset.url}>
-                            {preset.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </>
-                )}
 
                 <label className="flex flex-col gap-1.5">
                   <span className="font-label text-[12px] font-medium text-on-surface">
-                    Quantity Available
+                    Quantity to List
                   </span>
                   <input
                     type="number"
-                    min={editingLot ? 0 : 1}
+                    min="0.001"
+                    max={formInventoryId
+                      ? getAvailableQuantity(formInventoryId, editingLot?.id)
+                      : undefined}
+                    step="0.001"
                     required
                     value={formQty}
-                    onChange={(e) => setFormQty(e.target.value)}
+                    onChange={(event) => setFormQty(event.target.value)}
                     className="w-full px-3.5 py-2 rounded bg-surface border border-outline-variant text-[14px] tabular-nums text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
                   />
                 </label>
 
-                {!editingLot && (
-                  <label className="flex flex-col gap-1.5">
-                    <span className="font-label text-[12px] font-medium text-on-surface">
-                      Minimum Order Qty (MOQ)
-                    </span>
-                    <input
-                      type="number"
-                      min={1}
-                      required
-                      value={formMoq}
-                      onChange={(e) => setFormMoq(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded bg-surface border border-outline-variant text-[14px] tabular-nums text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                    />
-                  </label>
-                )}
-
-                {!editingLot && (
-                  <label className="flex flex-col gap-1.5">
-                    <span className="font-label text-[12px] font-medium text-on-surface">
-                      Original Wholesale Price ($)
-                    </span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="1"
-                      required
-                      value={formOriginalPrice}
-                      onChange={(e) => setFormOriginalPrice(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded bg-surface border border-outline-variant text-[14px] tabular-nums text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                    />
-                  </label>
-                )}
-
                 <label className="flex flex-col gap-1.5">
                   <span className="font-label text-[12px] font-medium text-on-surface">
-                    Surplus Unit Price ($)
+                    Discounted Unit Price ($)
                   </span>
                   <input
                     type="number"
+                    min="0.01"
                     step="0.01"
-                    min="0.5"
+                    max={inventoryItems.find((item) => item.id === formInventoryId)?.unitPrice}
                     required
-                    value={formSurplusPrice}
-                    onChange={(e) => setFormSurplusPrice(e.target.value)}
+                    value={formDiscountedPrice}
+                    onChange={(event) =>
+                      setFormDiscountedPrice(event.target.value)
+                    }
                     className="w-full px-3.5 py-2 rounded bg-surface border border-outline-variant text-[14px] tabular-nums text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                  />
-                </label>
-
-                {!editingLot && (
-                  <label className="flex flex-col gap-1.5">
-                    <span className="font-label text-[12px] font-medium text-on-surface">
-                      Best-By / Shelf Date
-                    </span>
-                    <input
-                      type="date"
-                      required
-                      value={formBestByDate}
-                      onChange={(e) => setFormBestByDate(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded bg-surface border border-outline-variant text-[14px] tabular-nums text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-                    />
-                  </label>
-                )}
-
-                <label className="flex flex-col gap-1.5">
-                  <span className="font-label text-[12px] font-medium text-on-surface">
-                    Warehouse Bay / Location
-                  </span>
-                  <input
-                    type="text"
-                    required
-                    value={formWarehouse}
-                    onChange={(e) => setFormWarehouse(e.target.value)}
-                    placeholder="Austin Hub — Bay A4"
-                    className="w-full px-3.5 py-2 rounded bg-surface border border-outline-variant text-[14px] text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
                   />
                 </label>
 
                 <label className="flex flex-col gap-1.5 sm:col-span-2">
                   <span className="font-label text-[12px] font-medium text-on-surface">
-                    Lot Notes & Condition
+                    Reason for Extra Stock
                   </span>
                   <textarea
                     rows={3}
+                    maxLength={100}
                     required
-                    value={formDescription}
-                    onChange={(e) => setFormDescription(e.target.value)}
-                    placeholder="Reason for surplus, palletization details, storage condition..."
+                    value={formReason}
+                    onChange={(event) => setFormReason(event.target.value)}
+                    placeholder="For example: excess seasonal stock or approaching expiry."
                     className="w-full px-3.5 py-2 rounded bg-surface border border-outline-variant text-[14px] text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
                   />
                 </label>
+
+                <div className="flex flex-col gap-2 sm:col-span-2">
+                  <label className="flex flex-col gap-1.5">
+                    <span className="font-label text-[12px] font-medium text-on-surface">
+                      Listing Image (optional)
+                    </span>
+                    <input
+                      ref={imageInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+                      onChange={handleImageSelection}
+                      className="w-full px-3.5 py-2 rounded bg-surface border border-outline-variant text-[14px] text-on-surface file:mr-3 file:rounded file:border-0 file:bg-surface-container file:px-3 file:py-1 file:text-on-surface"
+                    />
+                  </label>
+                  <p className="text-[12px] text-on-surface-variant">
+                    The product image is used by default. Choose a JPEG or PNG up to 5 MB to use a separate listing image.
+                  </p>
+                  {imagePreview && (
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={imagePreview}
+                        alt="Listing image preview"
+                        className="w-24 h-20 rounded border border-outline-variant object-cover"
+                      />
+                      {(formImageUrl || selectedImageFile) && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveListingImage}
+                          className="px-3 py-1.5 rounded border border-outline-variant text-on-surface hover:bg-surface-container text-[13px] font-medium"
+                        >
+                          Remove listing image
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {!imagePreview && (formImageUrl || selectedImageFile) && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveListingImage}
+                      className="self-start px-3 py-1.5 rounded border border-outline-variant text-on-surface hover:bg-surface-container text-[13px] font-medium"
+                    >
+                      Remove listing image
+                    </button>
+                  )}
+                </div>
               </div>
 
               {formError && (
@@ -1056,14 +1095,14 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={formSaving}
+                  disabled={formSaving || !formInventoryId}
                   className="px-5 py-2 rounded bg-primary text-on-primary hover:bg-primary-dark disabled:opacity-60 text-[14px] font-medium"
                 >
                   {formSaving
                     ? 'Saving...'
                     : editingLot
                       ? 'Save Updates'
-                      : 'Publish Lot'}
+                      : 'List Extra Stock'}
                 </button>
               </div>
             </form>

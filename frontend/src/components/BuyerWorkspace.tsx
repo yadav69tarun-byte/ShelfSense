@@ -9,14 +9,12 @@ import {
 } from 'lucide-react';
 import {
   fetchListings,
-  fetchOrders,
   placeOrder,
   updateOrderStatus,
 } from '../api';
 import type {
   AuthSession,
   BusinessProfile,
-  ListingCategory,
   OrderStatus,
   PurchaseOrder,
   SurplusListing,
@@ -35,14 +33,6 @@ interface BuyerWorkspaceProps {
   onUpdateBusiness: (business: BusinessProfile) => void;
   onSignOut: () => void;
 }
-
-const CATEGORIES: Array<'ALL' | ListingCategory> = [
-  'ALL',
-  'Oils & Condiments',
-  'Coffee & Beverages',
-  'Pantry & Dry Goods',
-  'Packaging & Supplies',
-];
 
 function formatCurrency(value: number): string {
   return new Intl.NumberFormat('en-US', {
@@ -70,9 +60,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<'ALL' | ListingCategory>(
-    'ALL',
-  );
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState<'discount' | 'price' | 'expiry'>('discount');
   const [orderStatusFilter, setOrderStatusFilter] = useState<'ALL' | OrderStatus>(
     'ALL',
@@ -91,12 +79,8 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const [lotRes, orderRes] = await Promise.all([
-        fetchListings(session.accessToken, 'BUYER'),
-        fetchOrders(session.accessToken, 'BUYER'),
-      ]);
+      const lotRes = await fetchListings(session.accessToken, 'BUYER');
       setListings(lotRes.listings);
-      setOrders(orderRes.orders);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to load marketplace data.',
@@ -112,7 +96,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
 
   const openOrderModal = (lot: SurplusListing) => {
     setSelectedLot(lot);
-    setOrderQty(String(Math.min(lot.minOrderQty, lot.quantityAvailable)));
+    setOrderQty(String(Math.min(1, lot.quantityAvailable)));
     setOrderNotes('');
     setOrderError(null);
   };
@@ -123,7 +107,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
     setOrderError(null);
     setPlacingOrder(true);
     try {
-      const quantity = Number.parseInt(orderQty, 10);
+      const quantity = Number.parseFloat(orderQty);
       const res = await placeOrder(session.accessToken, {
         listingId: selectedLot.id,
         quantity,
@@ -169,24 +153,33 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
   const filteredLots = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = listings.filter((lot) => {
-      if (categoryFilter !== 'ALL' && lot.category !== categoryFilter) return false;
+      if (categoryFilter !== 'ALL' && lot.product.category !== categoryFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
-        lot.title.toLowerCase().includes(q) ||
-        lot.sku.toLowerCase().includes(q) ||
-        lot.sellerName.toLowerCase().includes(q) ||
+        lot.product.name.toLowerCase().includes(q) ||
+        lot.product.sku.toLowerCase().includes(q) ||
+        lot.sellerBusinessName.toLowerCase().includes(q) ||
         lot.sellerCity.toLowerCase().includes(q)
       );
     });
 
     return [...list].sort((a, b) => {
-      if (sortBy === 'price') return a.surplusPrice - b.surplusPrice;
-      if (sortBy === 'expiry') return a.bestByDate.localeCompare(b.bestByDate);
-      const discA = (a.originalPrice - a.surplusPrice) / a.originalPrice;
-      const discB = (b.originalPrice - b.surplusPrice) / b.originalPrice;
-      return discB - discA;
+      if (sortBy === 'price') return a.discountedPrice - b.discountedPrice;
+      if (sortBy === 'expiry') {
+        return (a.expiryDate ?? '9999-12-31').localeCompare(
+          b.expiryDate ?? '9999-12-31',
+        );
+      }
+      return b.discountPercentage - a.discountPercentage;
     });
   }, [listings, searchQuery, categoryFilter, sortBy]);
+
+  const categories = useMemo(
+    () => ['ALL', ...new Set(listings.map((listing) => listing.product.category))],
+    [listings],
+  );
 
   const filteredOrders = useMemo(() => {
     if (orderStatusFilter === 'ALL') return orders;
@@ -200,7 +193,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
         ? Math.round(
             availableLots.reduce(
               (sum, l) =>
-                sum + ((l.originalPrice - l.surplusPrice) / l.originalPrice) * 100,
+                sum + l.discountPercentage,
               0,
             ) / availableLots.length,
           )
@@ -225,7 +218,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
   const navItems: NavItem[] = [
     {
       id: 'marketplace',
-      label: 'Surplus Marketplace',
+      label: 'Extra Stock Marketplace',
       icon: <Store className="w-4 h-4" aria-hidden="true" />,
       count: metrics.availableCount,
     },
@@ -244,17 +237,17 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
 
   const breadcrumbTitle =
     activeTab === 'marketplace'
-      ? 'Verified Surplus Marketplace'
+      ? 'Verified Extra Stock Marketplace'
       : activeTab === 'orders'
         ? 'My Bulk Purchase Orders'
         : 'Organization Profile';
 
-  const parsedOrderQty = Number.parseInt(orderQty, 10) || 0;
+  const parsedOrderQty = Number.parseFloat(orderQty) || 0;
   const orderPreviewTotal = selectedLot
-    ? parsedOrderQty * selectedLot.surplusPrice
+    ? parsedOrderQty * selectedLot.discountedPrice
     : 0;
   const orderPreviewSavings = selectedLot
-    ? parsedOrderQty * (selectedLot.originalPrice - selectedLot.surplusPrice)
+    ? parsedOrderQty * (selectedLot.originalPrice - selectedLot.discountedPrice)
     : 0;
 
   return (
@@ -373,7 +366,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search products, SKUs, or wholesale suppliers..."
+                    placeholder="Search products, SKUs (Stock Keeping Units), or wholesale suppliers..."
                     className="w-full pl-10 pr-4 py-2 rounded bg-surface border border-outline-variant text-[14px] text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
                   />
                 </div>
@@ -395,7 +388,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
               </div>
 
               <div className="flex items-center gap-1 p-1 bg-surface-container rounded-md overflow-x-auto w-full md:w-fit">
-                {CATEGORIES.map((cat) => (
+                {categories.map((cat) => (
                   <button
                     key={cat}
                     type="button"
@@ -426,7 +419,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
               <div className="bg-surface border border-outline-variant rounded-md p-12 text-center flex flex-col items-center gap-2">
                 <Store className="w-10 h-10 text-outline" aria-hidden="true" />
                 <h2 className="font-title text-[16px] font-semibold text-on-surface">
-                  No surplus lots match your search
+                  No Extra Stock listings match your search
                 </h2>
                 <p className="text-[14px] text-on-surface-variant">
                   Adjust your category selection or search terms to view available
@@ -436,10 +429,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                 {filteredLots.map((lot) => {
-                  const discountPct = Math.round(
-                    ((lot.originalPrice - lot.surplusPrice) / lot.originalPrice) *
-                      100,
-                  );
+                  const discountPct = Math.round(lot.discountPercentage);
                   const isSoldOut = lot.quantityAvailable <= 0;
                   return (
                     <article
@@ -447,37 +437,47 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
                       className="bg-surface border border-outline-variant rounded-md overflow-hidden flex flex-col"
                     >
                       <div className="aspect-[4/3] w-full bg-surface-container border-b border-outline-variant overflow-hidden">
-                        <LotImage src={lot.imageUrl} alt={lot.title} />
+                        <LotImage
+                          src={lot.imageUrl ?? lot.product.imageUrl ?? ''}
+                          alt={lot.product.name}
+                        />
                       </div>
 
                       <div className="p-5 flex-1 flex flex-col gap-3">
                         <div className="flex items-center justify-between gap-2 text-[12px] text-on-surface-variant">
                           <span className="truncate">
-                            {lot.category} · {lot.sellerCity}, {lot.sellerState}
+                            {lot.product.category} · {lot.sellerCity}, {lot.sellerState}
                           </span>
                           <ListingStatusIndicator status={lot.status} />
                         </div>
 
                         <div className="flex flex-col gap-1">
                           <h2 className="font-title text-[16px] leading-[22px] font-semibold text-on-surface">
-                            {lot.title}
+                            {lot.product.name}
                           </h2>
                           <p className="text-[13px] leading-[18px] text-on-surface-variant line-clamp-2">
-                            {lot.description}
+                            {lot.reason}
                           </p>
                         </div>
 
                         <div className="text-[12px] text-on-surface-variant font-mono tabular-nums flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span>{lot.sku}</span>
+                          <span
+                            title="SKU (Stock Keeping Unit)"
+                            aria-label={`SKU (Stock Keeping Unit): ${lot.product.sku}`}
+                          >
+                            {lot.product.sku}
+                          </span>
                           <span aria-hidden="true">·</span>
-                          <span>Best by {lot.bestByDate}</span>
+                          <span>
+                            {lot.expiryDate ? `Best by ${lot.expiryDate}` : 'No expiry date'}
+                          </span>
                         </div>
 
                         <div className="mt-auto pt-3 border-t border-outline-variant flex items-end justify-between gap-3">
                           <div>
                             <div className="flex items-baseline gap-2 tabular-nums">
                               <span className="font-title text-[20px] leading-[26px] font-semibold text-primary">
-                                {formatCurrency(lot.surplusPrice)}
+                                {formatCurrency(lot.discountedPrice)}
                               </span>
                               <span className="text-[13px] text-on-surface-variant line-through">
                                 {formatCurrency(lot.originalPrice)}
@@ -487,8 +487,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
                               </span>
                             </div>
                             <p className="text-[12px] text-on-surface-variant tabular-nums">
-                              Per {lot.unitLabel} · {lot.quantityAvailable} avail · MOQ{' '}
-                              {lot.minOrderQty}
+                              Per {lot.product.unit} · {lot.quantityAvailable} available
                             </p>
                           </div>
 
@@ -560,7 +559,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
                     No purchase orders found
                   </h3>
                   <p className="text-[14px] text-on-surface-variant max-w-md">
-                    Browse the Surplus Marketplace to reserve wholesale lots at
+                    Browse the Extra Stock Marketplace to reserve wholesale lots at
                     discounted rates.
                   </p>
                   <button
@@ -568,7 +567,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
                     onClick={() => setActiveTab('marketplace')}
                     className="mt-1 px-4 py-2 rounded bg-primary text-on-primary hover:bg-primary-dark text-[14px] font-medium"
                   >
-                    Browse Surplus Lots
+                    Browse Extra Stock
                   </button>
                 </div>
               ) : (
@@ -578,7 +577,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
                       <tr className="border-b border-outline-variant bg-surface-container-low text-[12px] font-medium text-on-surface-variant">
                         <th className="py-3 px-4">Order #</th>
                         <th className="py-3 px-4">Supplier</th>
-                        <th className="py-3 px-4">Lot & SKU</th>
+                        <th className="py-3 px-4">Listing & SKU (Stock Keeping Unit)</th>
                         <th className="py-3 px-4 text-right">Qty</th>
                         <th className="py-3 px-4 text-right">Total</th>
                         <th className="py-3 px-4">Status</th>
@@ -607,7 +606,13 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
                               {order.listingTitle}
                             </p>
                             <p className="font-mono text-[12px] text-on-surface-variant">
-                              {order.listingSku} · {formatCurrency(order.unitPrice)} /
+                              <span
+                                title="SKU (Stock Keeping Unit)"
+                                aria-label={`SKU (Stock Keeping Unit): ${order.listingSku}`}
+                              >
+                                {order.listingSku}
+                              </span>{' '}
+                              · {formatCurrency(order.unitPrice)} /
                               unit
                             </p>
                           </td>
@@ -692,7 +697,13 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
                   Place Bulk Purchase Order
                 </h2>
                 <p className="font-mono text-[12px] text-on-surface-variant">
-                  {selectedLot.sku} · {selectedLot.sellerName}
+                  <span
+                    title="SKU (Stock Keeping Unit)"
+                    aria-label={`SKU (Stock Keeping Unit): ${selectedLot.product.sku}`}
+                  >
+                    {selectedLot.product.sku}
+                  </span>{' '}
+                  · {selectedLot.sellerBusinessName}
                 </p>
               </div>
               <button
@@ -708,29 +719,33 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
             <form onSubmit={handleSubmitOrder} className="flex flex-col gap-4">
               <div className="flex gap-4 items-center p-3 rounded bg-surface-container-low border border-outline-variant">
                 <div className="w-16 h-12 rounded overflow-hidden border border-outline-variant shrink-0">
-                  <LotImage src={selectedLot.imageUrl} alt={selectedLot.title} />
+                  <LotImage
+                    src={selectedLot.imageUrl ?? selectedLot.product.imageUrl ?? ''}
+                    alt={selectedLot.product.name}
+                  />
                 </div>
                 <div className="min-w-0">
                   <p className="font-medium text-[14px] text-on-surface truncate">
-                    {selectedLot.title}
+                    {selectedLot.product.name}
                   </p>
                   <p className="text-[12px] text-on-surface-variant tabular-nums">
-                    {formatCurrency(selectedLot.surplusPrice)} per{' '}
-                    {selectedLot.unitLabel} · {selectedLot.quantityAvailable} available
+                    {formatCurrency(selectedLot.discountedPrice)} per{' '}
+                    {selectedLot.product.unit} · {selectedLot.quantityAvailable} available
                   </p>
                 </div>
               </div>
 
               <label className="flex flex-col gap-1.5">
                 <span className="font-label text-[12px] font-medium text-on-surface">
-                  Order Quantity (MOQ {selectedLot.minOrderQty}, Max{' '}
+                  Order Quantity (minimum 0.001, maximum{' '}
                   {selectedLot.quantityAvailable})
                 </span>
                 <input
                   type="number"
                   required
-                  min={selectedLot.minOrderQty}
+                  min="0.001"
                   max={selectedLot.quantityAvailable}
+                  step="0.001"
                   value={orderQty}
                   onChange={(e) => setOrderQty(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded bg-surface border border-outline-variant text-[14px] tabular-nums text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"

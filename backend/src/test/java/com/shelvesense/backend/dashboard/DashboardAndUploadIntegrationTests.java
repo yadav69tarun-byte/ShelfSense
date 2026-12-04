@@ -80,10 +80,21 @@ class DashboardAndUploadIntegrationTests {
         Identity buyer = register("dashboard-buyer", "Dashboard Buyer", true, false);
 
         String imageUrl = uploadPng(seller);
+        MvcResult product = mockMvc.perform(post("/products")
+                        .header("Authorization", bearer(seller.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Dashboard Rice\","
+                                + "\"category\":\"Grocery\",\"description\":\"Dashboard test\","
+                                + "\"unit\":\"KG\",\"imageUrl\":\"" + imageUrl + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.sku").value("GROC-0001"))
+                .andExpect(jsonPath("$.data.imageUrl").value(imageUrl))
+                .andReturn();
+        String productId = value(product, "id");
         MvcResult inventory = mockMvc.perform(post("/inventory")
                         .header("Authorization", bearer(seller.accessToken()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(inventoryJson("Dashboard Rice", "DASH-RICE", "8")))
+                        .content(inventoryJson(productId, "8")))
                 .andExpect(status().isCreated())
                 .andReturn();
         String inventoryId = value(inventory, "id");
@@ -122,6 +133,13 @@ class DashboardAndUploadIntegrationTests {
         mockMvc.perform(get("/api/listings/mine")
                         .header("Authorization", bearer(buyer.accessToken())))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/listings/" + listingId)
+                        .header("Authorization", bearer(seller.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantityAvailable\":8,\"discountedPrice\":5.00,"
+                                + "\"reason\":\"EXCESS_STOCK\",\"removeImage\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.imageUrl").doesNotExist());
 
         String acceptedOrder = placeOrder(buyer, listingId, "2");
         placeOrder(buyer, listingId, "1");
@@ -275,10 +293,9 @@ class DashboardAndUploadIntegrationTests {
         return value(result, "id");
     }
 
-    private String inventoryJson(String name, String sku, String quantity) {
-        return "{\"product\":{\"name\":\"" + name + "\",\"sku\":\"" + sku
-                + "\",\"category\":\"Grocery\",\"description\":\"Dashboard test\",\"unit\":\"KG\"},"
-                + "\"quantity\":" + quantity + ",\"unitPrice\":10.00,\"batchNumber\":\"BATCH-" + sku
+    private String inventoryJson(String productId, String quantity) {
+        return "{\"productId\":\"" + productId
+                + "\",\"quantity\":" + quantity + ",\"unitPrice\":10.00,\"batchNumber\":\"BATCH-" + productId
                 + "\",\"expiryDate\":\"" + LocalDate.now().plusDays(180) + "\"}";
     }
 

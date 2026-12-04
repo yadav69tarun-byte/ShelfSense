@@ -48,8 +48,10 @@ class SurplusMarketplaceIntegrationTests {
         Identity seller = register("seller-" + suffix + "@example.com", "Seller Business", false, true);
         Identity buyer = register("buyer-" + suffix + "@example.com", "Buyer Business", true, false);
         Identity inactive = register("inactive-" + suffix + "@example.com", "Inactive Business", false, false);
-        String sku = "MARKET-" + suffix;
-        String productBody = productJson("Organic Rice", sku);
+        Identity otherSeller = register(
+                "other-seller-" + suffix + "@example.com", "Other Seller Business", true, true);
+        String sku = "GRAI-0001";
+        String productBody = productJson("Organic Rice", "Grains");
 
         mockMvc.perform(get("/api/listings"))
                 .andExpect(status().isUnauthorized());
@@ -74,11 +76,35 @@ class SurplusMarketplaceIntegrationTests {
         MvcResult inventory = mockMvc.perform(post("/inventory")
                         .header("Authorization", bearer(seller.accessToken()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(inventoryJson("Organic Rice", sku, "100", "100.00", "MARKET-BATCH")))
+                        .content(inventoryJson(productId, "100", "100.00", "MARKET-BATCH")))
                 .andExpect(status().isCreated())
                 .andReturn();
         String inventoryId = jsonValue(inventory, "id");
         String firstExpiry = inventoryExpiryDate();
+
+        mockMvc.perform(post("/api/listings")
+                        .header("Authorization", bearer(seller.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(listingJson("00000000-0000-0000-0000-000000000001", "1", "80.00")))
+                .andExpect(status().isNotFound());
+
+        MvcResult otherProduct = mockMvc.perform(post("/products")
+                        .header("Authorization", bearer(otherSeller.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productJson("Other Seller Rice", "Grains")))
+                .andExpect(status().isCreated())
+                .andReturn();
+        MvcResult otherInventory = mockMvc.perform(post("/inventory")
+                        .header("Authorization", bearer(otherSeller.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(inventoryJson(jsonValue(otherProduct, "id"), "10", "100.00", "OTHER-BATCH")))
+                .andExpect(status().isCreated())
+                .andReturn();
+        mockMvc.perform(post("/api/listings")
+                        .header("Authorization", bearer(seller.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(listingJson(jsonValue(otherInventory, "id"), "1", "80.00")))
+                .andExpect(status().isNotFound());
 
         MvcResult first = mockMvc.perform(post("/api/listings")
                         .header("Authorization", bearer(seller.accessToken()))
@@ -115,7 +141,7 @@ class SurplusMarketplaceIntegrationTests {
         mockMvc.perform(get("/api/listings")
                         .header("Authorization", bearer(buyer.accessToken()))
                         .param("search", "rice")
-                        .param("category", "grocery")
+                        .param("category", "grains")
                         .param("city", "thane")
                         .param("businessId", seller.businessId())
                         .param("minPrice", "70")
@@ -148,6 +174,11 @@ class SurplusMarketplaceIntegrationTests {
                 .andExpect(jsonPath("$.data.status").value("ACTIVE"));
         mockMvc.perform(put("/api/listings/" + firstId)
                         .header("Authorization", bearer(buyer.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateListingJson("50", "70.00")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/listings/" + firstId)
+                        .header("Authorization", bearer(otherSeller.accessToken()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateListingJson("50", "70.00")))
                 .andExpect(status().isForbidden());
@@ -203,7 +234,7 @@ class SurplusMarketplaceIntegrationTests {
         MvcResult stockOut = mockMvc.perform(post("/inventory")
                         .header("Authorization", bearer(seller.accessToken()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(inventoryJson("Organic Rice", sku, "10", "100.00", "MARKET-BATCH-EMPTY")))
+                        .content(inventoryJson(productId, "10", "100.00", "MARKET-BATCH-EMPTY")))
                 .andExpect(status().isCreated())
                 .andReturn();
         String stockOutInventoryId = jsonValue(stockOut, "id");
@@ -236,7 +267,7 @@ class SurplusMarketplaceIntegrationTests {
         mockMvc.perform(put("/inventory/" + inventoryId)
                         .header("Authorization", bearer(seller.accessToken()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(inventoryJson("Organic Rice", sku, "99", "100.00", "MARKET-BATCH")))
+                        .content(inventoryJson(productId, "99", "100.00", "MARKET-BATCH")))
                 .andExpect(status().isConflict());
         mockMvc.perform(delete("/api/listings/" + secondId)
                         .header("Authorization", bearer(seller.accessToken())))
@@ -300,14 +331,13 @@ class SurplusMarketplaceIntegrationTests {
                 + "\"pincode\":\"400601\",\"canBuy\":" + canBuy + ",\"canSell\":" + canSell + "}}";
     }
 
-    private String productJson(String name, String sku) {
-        return "{\"name\":\"" + name + "\",\"sku\":\"" + sku
-                + "\",\"category\":\"Grocery\",\"description\":\"Marketplace test\",\"unit\":\"KG\"}";
+    private String productJson(String name, String category) {
+        return "{\"name\":\"" + name + "\",\"category\":\"" + category
+                + "\",\"description\":\"Marketplace test\",\"unit\":\"KG\"}";
     }
 
-    private String inventoryJson(String productName, String sku, String quantity, String unitPrice, String batchNumber) {
-        return "{\"product\":" + productJson(productName, sku)
-                + ",\"quantity\":" + quantity + ",\"unitPrice\":" + unitPrice
+    private String inventoryJson(String productId, String quantity, String unitPrice, String batchNumber) {
+        return "{\"productId\":\"" + productId + "\",\"quantity\":" + quantity + ",\"unitPrice\":" + unitPrice
                 + ",\"batchNumber\":\"" + batchNumber + "\",\"expiryDate\":\"" + inventoryExpiryDate() + "\"}";
     }
 

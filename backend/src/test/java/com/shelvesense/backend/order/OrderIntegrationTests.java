@@ -62,7 +62,7 @@ class OrderIntegrationTests {
         Identity buyer = register("buyer", "Order Buyer", true, false);
         Identity anotherBuyer = register("outsider", "Other Buyer", true, false);
         Identity anotherSeller = register("other-seller", "Other Seller", false, true);
-        Listing fixture = listing(seller, "RICE", "Rice", "10", "10", "8.00");
+        Listing fixture = listing(seller, "Rice", "10", "10", "8.00");
 
         assertThat(jdbcTemplate.queryForObject(
                 "select count(*) from flyway_schema_history where version = '5' and success", Integer.class
@@ -200,9 +200,9 @@ class OrderIntegrationTests {
         Identity sellerOne = register("seller-one", "Seller One", false, true);
         Identity sellerTwo = register("seller-two", "Seller Two", false, true);
         Identity buyer = register("mixed-buyer", "Mixed Buyer", true, false);
-        Listing one = listing(sellerOne, "MIXED-A", "Product A", "12", "8", "5.00");
-        Listing two = listing(sellerTwo, "MIXED-B", "Product B", "12", "8", "7.00");
-        Listing tinyPrice = listing(sellerOne, "TINY-PRICE", "Tiny Price", "10", "10", "0.01");
+        Listing one = listing(sellerOne, "Product A", "12", "8", "5.00");
+        Listing two = listing(sellerTwo, "Product B", "12", "8", "7.00");
+        Listing tinyPrice = listing(sellerOne, "Tiny Price", "10", "10", "0.01");
 
         mockMvc.perform(post("/api/orders")
                         .header("Authorization", bearer(buyer.accessToken()))
@@ -242,8 +242,8 @@ class OrderIntegrationTests {
     void insufficientInventoryRollsBackAcceptanceWithoutPartialDeductions() throws Exception {
         Identity seller = register("rollback-seller", "Rollback Seller", false, true);
         Identity buyer = register("rollback-buyer", "Rollback Buyer", true, false);
-        Listing first = listing(seller, "ROLLBACK-A", "Rollback Product A", "10", "8", "4.00");
-        Listing second = listing(seller, "ROLLBACK-B", "Rollback Product B", "10", "8", "6.00");
+        Listing first = listing(seller, "Rollback Product A", "10", "8", "4.00");
+        Listing second = listing(seller, "Rollback Product B", "10", "8", "6.00");
         MvcResult placed = mockMvc.perform(post("/api/orders")
                         .header("Authorization", bearer(buyer.accessToken()))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -275,7 +275,7 @@ class OrderIntegrationTests {
     void expiredListingsCannotBeOrderedOrAccepted() throws Exception {
         Identity seller = register("expired-seller", "Expired Seller", false, true);
         Identity buyer = register("expired-buyer", "Expired Buyer", true, false);
-        Listing fixture = listing(seller, "EXPIRED", "Expiring Product", "10", "10", "4.00");
+        Listing fixture = listing(seller, "Expiring Product", "10", "10", "4.00");
         String orderId = jsonValue(placeOrder(buyer, fixture.listingId(), "2", 201), "id");
 
         InventoryItem item = inventoryRepository.findById(fixture.inventoryId()).orElseThrow();
@@ -301,7 +301,7 @@ class OrderIntegrationTests {
     void concurrentAcceptanceCannotOversellSharedInventory() throws Exception {
         Identity seller = register("concurrent-seller", "Concurrent Seller", false, true);
         Identity buyer = register("concurrent-buyer", "Concurrent Buyer", true, false);
-        Listing fixture = listing(seller, "CONCURRENT", "Concurrent Product", "10", "10", "3.00");
+        Listing fixture = listing(seller, "Concurrent Product", "10", "10", "3.00");
         String firstOrder = jsonValue(placeOrder(buyer, fixture.listingId(), "10", 201), "id");
         String secondOrder = jsonValue(placeOrder(buyer, fixture.listingId(), "10", 201), "id");
         CountDownLatch ready = new CountDownLatch(2);
@@ -340,18 +340,19 @@ class OrderIntegrationTests {
                 .getStatus();
     }
 
-    private Listing listing(Identity seller, String sku, String productName,
+    private Listing listing(Identity seller, String productName,
                             String stock, String listedQuantity, String price) throws Exception {
         MvcResult product = mockMvc.perform(post("/products")
                         .header("Authorization", bearer(seller.accessToken()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(productJson(productName, sku)))
+                        .content(productJson(productName, "Grains")))
                 .andExpect(status().isCreated())
                 .andReturn();
+        String productId = jsonValue(product, "id");
         MvcResult inventory = mockMvc.perform(post("/inventory")
                         .header("Authorization", bearer(seller.accessToken()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(inventoryJson(productName, sku, stock)))
+                        .content(inventoryJson(productId, stock)))
                 .andExpect(status().isCreated())
                 .andReturn();
         String inventoryId = jsonValue(inventory, "id");
@@ -394,14 +395,14 @@ class OrderIntegrationTests {
                 + "\"pincode\":\"400601\",\"canBuy\":" + canBuy + ",\"canSell\":" + canSell + "}}";
     }
 
-    private String productJson(String name, String sku) {
-        return "{\"name\":\"" + name + "\",\"sku\":\"" + sku
-                + "\",\"category\":\"Grocery\",\"description\":\"Order test\",\"unit\":\"KG\"}";
+    private String productJson(String name, String category) {
+        return "{\"name\":\"" + name + "\",\"category\":\"" + category
+                + "\",\"description\":\"Order test\",\"unit\":\"KG\"}";
     }
 
-    private String inventoryJson(String name, String sku, String quantity) {
-        return "{\"product\":" + productJson(name, sku)
-                + ",\"quantity\":" + quantity + ",\"unitPrice\":10.00,\"batchNumber\":\"BATCH-" + sku
+    private String inventoryJson(String productId, String quantity) {
+        return "{\"productId\":\"" + productId
+                + "\",\"quantity\":" + quantity + ",\"unitPrice\":10.00,\"batchNumber\":\"BATCH-" + productId
                 + "\",\"expiryDate\":\"" + LocalDate.now().plusDays(180) + "\"}";
     }
 

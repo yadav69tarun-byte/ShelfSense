@@ -76,7 +76,7 @@ export const OrganizationProfilePanel: React.FC<OrganizationProfilePanelProps> =
           {role ? (
             <>
               Currently viewing in {role === 'SELLER' ? 'Seller' : 'Buyer'} mode.
-              Your organization profile applies to both surplus listings you
+              Your organization profile applies to both Extra Stock listings you
               publish and bulk orders you place.
             </>
           ) : (

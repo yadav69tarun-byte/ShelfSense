@@ -12,5 +12,6 @@ public record UpdateListingRequest(
         @NotNull @DecimalMin("0.001") @Digits(integer = 16, fraction = 3) BigDecimal quantityAvailable,
         @NotNull @DecimalMin("0.01") @Digits(integer = 17, fraction = 2) BigDecimal discountedPrice,
         @NotBlank @Size(max = 100) String reason,
-        @Size(max = 1000) String imageUrl
+        @Size(max = 1000) String imageUrl,
+        Boolean removeImage
 ) {}

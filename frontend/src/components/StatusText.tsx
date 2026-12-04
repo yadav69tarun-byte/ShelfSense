@@ -7,11 +7,47 @@ import {
   Truck,
   XCircle,
 } from 'lucide-react';
-import type { ListingStatus, OrderStatus } from '../types';
+import type { InventoryStatus, ListingStatus, OrderStatus } from '../types';
 
 export const ListingStatusIndicator: React.FC<{ status: ListingStatus }> = ({
   status,
 }) => {
+  switch (status) {
+    case 'ACTIVE':
+      return (
+        <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-success whitespace-nowrap">
+          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Active</span>
+        </span>
+      );
+    case 'EXPIRED':
+      return (
+        <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-warning whitespace-nowrap">
+          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Expired</span>
+        </span>
+      );
+    case 'SOLD_OUT':
+      return (
+        <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-error whitespace-nowrap">
+          <XCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Sold Out</span>
+        </span>
+      );
+    case 'PAUSED':
+    case 'CANCELLED':
+      return (
+        <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-on-surface-variant whitespace-nowrap">
+          <PauseCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{status === 'PAUSED' ? 'Paused' : 'Cancelled'}</span>
+        </span>
+      );
+  }
+};
+
+export const InventoryStatusIndicator: React.FC<{
+  status: InventoryStatus;
+}> = ({ status }) => {
   switch (status) {
     case 'ACTIVE':
       return (
@@ -27,18 +63,11 @@ export const ListingStatusIndicator: React.FC<{ status: ListingStatus }> = ({
           <span>Low Stock</span>
         </span>
       );
-    case 'SOLD_OUT':
+    case 'OUT_OF_STOCK':
       return (
         <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-error whitespace-nowrap">
           <XCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Sold Out</span>
-        </span>
-      );
-    case 'PAUSED':
-      return (
-        <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-on-surface-variant whitespace-nowrap">
-          <PauseCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Paused</span>
+          <span>Out of Stock</span>
         </span>
       );
   }

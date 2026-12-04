@@ -8,13 +8,14 @@ export type BusinessType =
   | 'Hospitality & Foodservice'
   | 'Packaging & Supplies';
 
-export type ListingCategory =
-  | 'Oils & Condiments'
-  | 'Coffee & Beverages'
-  | 'Pantry & Dry Goods'
-  | 'Packaging & Supplies';
+export type ListingStatus =
+  | 'ACTIVE'
+  | 'PAUSED'
+  | 'SOLD_OUT'
+  | 'EXPIRED'
+  | 'CANCELLED';
 
-export type ListingStatus = 'ACTIVE' | 'LOW_STOCK' | 'SOLD_OUT' | 'PAUSED';
+export type InventoryStatus = 'ACTIVE' | 'LOW_STOCK' | 'OUT_OF_STOCK';
 
 export type OrderStatus =
   | 'PENDING'
@@ -52,26 +53,44 @@ export interface AuthSession {
   business: BusinessProfile;
 }
 
+export interface Product {
+  id: string;
+  name: string;
+  sku: string;
+  category: string;
+  description: string | null;
+  unit: string;
+  imageUrl: string | null;
+}
+
+export interface InventoryItem {
+  id: string;
+  product: Product;
+  quantity: number;
+  unitPrice: number;
+  batchNumber: string;
+  expiryDate: string | null;
+  status: InventoryStatus;
+}
+
 export interface SurplusListing {
   id: string;
-  sku: string;
-  sellerId: string;
-  sellerName: string;
+  inventoryItemId: string;
+  sellerBusinessId: string;
+  sellerBusinessName: string;
   sellerCity: string;
   sellerState: string;
-  title: string;
-  category: ListingCategory;
-  description: string;
-  imageUrl: string;
-  unitLabel: string;
+  product: Product;
   quantityAvailable: number;
-  minOrderQty: number;
   originalPrice: number;
-  surplusPrice: number;
-  bestByDate: string;
-  warehouseLocation: string;
+  discountedPrice: number;
+  discountPercentage: number;
+  reason: string;
+  imageUrl: string | null;
+  expiryDate: string | null;
   status: ListingStatus;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface PurchaseOrder {

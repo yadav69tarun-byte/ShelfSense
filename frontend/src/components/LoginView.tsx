@@ -50,7 +50,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 ShelfSense
               </span>
               <p className="font-body text-[13px] leading-[18px] text-on-surface-variant hidden sm:block">
-                Turn Surplus Into Opportunity.
+                Turn Extra Stock Into Opportunity.
               </p>
             </div>
           </div>
@@ -77,7 +77,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               Sign In to ShelfSense
             </h1>
             <p className="font-body text-[14px] leading-[20px] text-on-surface-variant">
-              Access your organization&apos;s surplus wholesale listings, incoming
+              Access your organization&apos;s Extra Stock listings, incoming
               orders, and procurement activity.
             </p>
           </div>

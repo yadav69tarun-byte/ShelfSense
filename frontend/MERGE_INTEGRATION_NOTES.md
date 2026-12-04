@@ -15,15 +15,16 @@ docker compose up --build
 Or run the frontend separately:
 
 ```powershell
-cd frontend
-npm install
-npm run dev
+Set-Location frontend
+npm.cmd ci
+npm.cmd run dev
 ```
 
-The Vite development server proxies `/api` and `/uploads` to `http://localhost:8080`
-by default. Docker Compose can override this using `VITE_API_PROXY_TARGET`.
+The Vite development server proxies `/api`, `/products`, `/inventory`, and
+`/uploads` to `http://localhost:8080` by default. Docker Compose can override
+this using `VITE_API_PROXY_TARGET`.
 
-## Integration status — partially complete
+## Integration status
 
 Authentication is connected to the Spring Boot API. Registration submits user and
 business details to `POST /api/auth/register`; buyer and seller are optional,
@@ -37,26 +38,21 @@ and `POST /api/auth/logout` with browser credentials enabled; the refresh token 
 handled only by the backend's HttpOnly cookie. The UI does not call the unsupported
 `/api/auth/mode` endpoint.
 
-Other UI workflows are not yet fully integrated. The Stitch export contains a
-mock/demo-oriented client contract that differs from the current Spring Boot backend:
+Products and inventory are connected to the business-scoped backend endpoints:
+`GET/POST /products`, `GET/PUT /products/{id}`, `GET/POST /inventory`,
+`GET/PUT/DELETE /inventory/{id}`. Inventory writes reference an existing
+business-owned `productId`; they do not create products implicitly.
 
-- The backend wraps normal JSON responses in `{ success, message, data, timestamp }`;
-  listing and order client contracts still need to be checked against their DTOs.
-- The backend business profile routes are `/api/businesses/me` (GET/PUT); profile
-  capability updates use the supported `PUT` operation.
-- The Stitch client previously referenced unsupported endpoints such as
-  `/api/auth/demo`, `/api/auth/mode`, and `/api/business`; those authentication
-  flows have been removed or replaced with supported routes.
-- Backend inventory, listings and orders use the DTOs and status enums defined in
-  `backend/src/main/java/...`; Stitch's current UI types/status values are not identical.
-- The backend listing browse endpoint supports `search`, `category`, `city`,
-  `minPrice`, `maxPrice`, `minDiscount`, `page`, `size`, `sortBy`, and `sortDirection`.
-- Seller-owned listings are retrieved through `/api/listings/mine`.
-- Backend order status updates use `PATCH /api/orders/{id}/status`.
+The marketplace reads active listings from `GET /api/listings`; seller management
+uses `GET /api/listings/mine`. Listing creation is linked to a real inventory item
+and uses `inventoryItemId`, `quantityAvailable`, `discountedPrice`, `reason`, and
+optional `imageUrl`. Supported seller changes use `PUT /api/listings/{id}`,
+`PATCH /api/listings/{id}/status`, and `DELETE /api/listings/{id}`. Backend
+ownership and stock validation remain authoritative.
 
-Continue integration by mapping listing and order requests, responses, and types to
-the backend contracts. Do not change backend routes to fit the demo client without
-coordinating the API contract.
+Order placement and management are not integrated in this phase. The existing
+order UI and request helpers still require a separate contract-alignment phase;
+do not treat them as validated workflows.
 
 ## Important
 

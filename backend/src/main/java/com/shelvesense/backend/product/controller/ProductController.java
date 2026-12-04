@@ -38,6 +38,7 @@ public class ProductController {
 
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<ProductResponse>>> list(
+            @AuthenticationPrincipal User user,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String category,
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -46,13 +47,18 @@ public class ProductController {
             @Pattern(regexp = "name|sku|category|createdAt") String sort) {
         return ResponseEntity.ok(ApiResponse.success(
                 "Products retrieved successfully",
-                products.list(q, category, page, size, sort)
+                products.list(user, q, category, page, size, sort)
         ));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<ProductResponse>> get(@PathVariable UUID id) {
-        return ResponseEntity.ok(ApiResponse.success("Product retrieved successfully", products.get(id)));
+    public ResponseEntity<ApiResponse<ProductResponse>> get(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Product retrieved successfully",
+                products.get(id, user)
+        ));
     }
 
     @PostMapping

@@ -23,7 +23,7 @@ public class Product {
     @Column(nullable = false, length = 255)
     private String name;
 
-    @Column(nullable = false, unique = true, length = 100)
+    @Column(nullable = false, length = 100)
     private String sku;
 
     @Column(nullable = false, length = 100)

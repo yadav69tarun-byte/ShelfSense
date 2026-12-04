@@ -302,7 +302,7 @@ Business update request:
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | /products | Browse products |
+| GET | /products | List products owned by the authenticated business |
 | GET | /products/{id} | Product details |
 | POST | /products | Create product |
 | PUT | /products/{id} | Update product |
@@ -312,17 +312,16 @@ Product creation request:
 ```json
 {
   "name": "Organic Rice",
-  "sku": "RICE001",
   "category": "Grocery",
   "description": "Premium organic rice",
   "unit": "KG",
-  "imageUrl": "https://example.com/rice.jpg"
+  "imageUrl": null
 }
 ```
 
-Product creation and editing must be restricted to authorized users. Product ownership and business associations must be validated where applicable.
+Product creation, listing, retrieval, and editing require the seller capability and are scoped to the authenticated business. A business cannot retrieve or edit another business's product.
 
-Products are shared catalog records identified by a case-insensitive, globally unique SKU. The business that creates a product owns its catalog details and is the only business allowed to update them. Browsing and referencing a product from another business's inventory does not transfer ownership.
+The backend generates the SKU from the product category (for example `MILK-0001`) and returns it in the product response. SKUs are sequential and case-insensitively unique within each business; concurrent creation is serialized per business. SKU is not accepted in create/update requests and remains unchanged when a product is edited, including when its category changes. Categories without a configured prefix use a normalized category-derived prefix. Inventory can reference only an existing product owned by the same business; adding inventory never implicitly creates a product or associates stock with another business's product.
 
 # 8. Inventory APIs
 
@@ -338,13 +337,7 @@ Products are shared catalog records identified by a case-insensitive, globally u
 
 ```json
 {
-  "product": {
-    "name": "Organic Rice",
-    "sku": "RICE001",
-    "category": "Grocery",
-    "description": "Premium organic rice",
-    "unit": "KG"
-  },
+  "productId": "UUID",
   "quantity": 100,
   "unitPrice": 80,
   "batchNumber": "BATCH001",
@@ -358,7 +351,7 @@ The backend must:
 - Calculate stock status.
 - Prevent users from modifying another business's inventory.
 
-The `product` object uses the Product creation fields shown above. When its SKU already exists, inventory references that shared catalog record without changing its details; otherwise, the request creates a product owned by the logged-in business. A batch is unique for each business and product, ignoring batch-number case.
+`productId` must identify a product owned by the authenticated business. Create the product through `POST /products` before adding its inventory. A batch is unique for each business and product, ignoring batch-number case.
 
 Inventory status is calculated per batch from its quantity: `OUT_OF_STOCK` at zero, `LOW_STOCK` above zero through 10 units, and `ACTIVE` above 10 units. Expiry dates are retained on the batch and do not alter this quantity-based status.
 
@@ -395,6 +388,11 @@ The backend must:
 - Do not deduct inventory when a listing is created, updated, activated, paused or closed.
 - Only the owning seller may manage a listing. Listing changes are serialized against inventory changes.
 - Keep expired and unavailable listings out of marketplace discovery; report their effective `EXPIRED` or `SOLD_OUT` status to the seller.
+
+For `PUT /api/listings/{id}`, omitting `imageUrl` preserves the current listing image.
+Send `"removeImage": true` to clear the listing-specific image; marketplace views then
+fall back to the associated product image when one is available. The optional
+`imageUrl` field can be set to a URL returned by `POST /api/uploads/images`.
 
 The status request body supports `ACTIVE` and `PAUSED`. Deleting a listing closes it by setting its status to `CANCELLED`; listings are retained for audit. Paused and cancelled listings do not count toward the active quantity limit. Inventory quantity cannot be reduced below its active listing total, and inventory referenced by any listing cannot be deleted.
 
@@ -634,10 +632,10 @@ Response:
 
 Only authenticated users can upload images. The `file` part accepts valid JPEG or PNG content with a
 matching MIME type and `.jpg`, `.jpeg` or `.png` filename extension. The server enforces the configured
-maximum upload size, decodes the image, generates a unique filename, and returns a public URL; the
-provided filename is never used for storage. Uploaded images are served under `/uploads/**`.
-Product and listing create/update requests may store the returned URL in `imageUrl`. The Flyway V6
-migration adds listing image persistence without changing V1–V5.
+maximum upload size (5 MB by default), validates and decodes the image, limits dimensions to 20 million
+pixels, generates a unique filename, and returns a public URL; the provided filename is never used for
+storage. Uploaded images are served under `/uploads/**`. Product and listing create/update requests may
+store the returned URL in `imageUrl`; sending `null` for a product image clears its reference.
 
 Local development uses configurable filesystem storage. The storage interface can be replaced by
 object storage for production; filesystem paths are never included in API responses.
@@ -723,17 +721,17 @@ All APIs must follow one response structure.
 
 The current frontend is a single-page application without React Router or
 path-based routes. `App.tsx` switches screens using in-memory view state.
-Authentication displays the sign-in/registration screen; a saved access token
+Authentication displays the sign-in/registration screen; an active session
 displays the authenticated workspace.
 
 | Screen | Access and current behavior |
 |---|---|
 | Dashboard | Authenticated; business-scoped metrics and recent orders |
-| Products & stock | Authenticated; write controls are disabled when `canSell` is false |
+| Products & stock | Authenticated; product and inventory operations require `canSell` |
 | Marketplace | Authenticated; listing browse requires `canBuy` or `canSell`; buying and seller controls also check capability |
 | Orders | Authenticated; buyer/seller actions depend on business capability and order state |
 | Business | Authenticated; view/update the current user's business profile |
-| Sign in / registration | Public; registration creates a buyer-and-seller-enabled business in the current UI |
+| Sign in / registration | Public; either capability may be enabled independently, both may be enabled, or neither may be enabled |
 
 These UI checks improve usability only. The backend remains authoritative for
 authentication, ownership, business capability, and order state.
@@ -747,10 +745,9 @@ proxies `/api`, `/products`, `/inventory`, and `/uploads` to
 that target to `http://backend:8080`. `VITE_API_BASE_URL` is not used by the
 current code.
 
-The client attaches the access JWT from `localStorage`, parses the standard API
-envelope, and clears the token and emits an auth-expired event on HTTP 401. The
-current UI does not automatically call the backend refresh endpoint; it asks
-the user to sign in again.
+The client holds the access JWT in memory, sends browser credentials for the
+HttpOnly refresh cookie, parses the standard API envelope, and attempts the
+backend refresh flow after an authenticated HTTP 401.
 
 New frontend work should preserve loading, empty, success, and error states;
 keep TypeScript DTOs aligned with backend responses; and treat UI permissions

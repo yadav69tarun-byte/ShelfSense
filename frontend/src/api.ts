@@ -2,15 +2,24 @@ import type {
   AuthSession,
   BusinessProfile,
   BusinessType,
-  ListingCategory,
+  InventoryItem,
   ListingStatus,
   OrderStatus,
+  Product,
   PurchaseOrder,
   SurplusListing,
   UserAccount,
   UserRole,
   WorkspaceMode,
 } from './types';
+
+interface PageResponse<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
 
 interface AuthResponse {
   accessToken: string;
@@ -318,37 +327,144 @@ export async function updateBusinessProfile(
   return toBusinessProfile(business);
 }
 
-export function fetchListings(
+async function fetchAllPages<T>(endpoint: string, token: string): Promise<T[]> {
+  const items: T[] = [];
+  let page = 0;
+  let totalPages = 1;
+  const separator = endpoint.includes('?') ? '&' : '?';
+
+  while (page < totalPages) {
+    const response = await request<PageResponse<T>>(
+      `${endpoint}${separator}page=${page}&size=100`,
+      {},
+      token,
+    );
+    items.push(...response.content);
+    totalPages = response.totalPages;
+    page += 1;
+  }
+
+  return items;
+}
+
+export interface ProductPayload {
+  name: string;
+  category: string;
+  description: string;
+  unit: string;
+  imageUrl: string | null;
+}
+
+export async function uploadImage(
   token: string,
-  mode: WorkspaceMode,
-): Promise<{ listings: SurplusListing[] }> {
-  return request<{ listings: SurplusListing[] }>(
-    `/api/listings?mode=${encodeURIComponent(mode)}`,
-    {},
+  file: File,
+): Promise<string> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await request<{ imageUrl: string }>(
+    '/api/uploads/images',
+    { method: 'POST', body: formData },
+    token,
+  );
+  return response.imageUrl;
+}
+
+export function fetchProducts(token: string): Promise<Product[]> {
+  return fetchAllPages<Product>('/products?sort=name', token);
+}
+
+export function createProduct(
+  token: string,
+  payload: ProductPayload,
+): Promise<Product> {
+  return request<Product>(
+    '/products',
+    { method: 'POST', body: JSON.stringify(payload) },
     token,
   );
 }
 
+export function updateProduct(
+  token: string,
+  id: string,
+  payload: ProductPayload,
+): Promise<Product> {
+  return request<Product>(
+    `/products/${encodeURIComponent(id)}`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    token,
+  );
+}
+
+export interface InventoryPayload {
+  productId: string;
+  quantity: number;
+  unitPrice: number;
+  batchNumber: string;
+  expiryDate: string | null;
+}
+
+export function fetchInventory(token: string): Promise<InventoryItem[]> {
+  return fetchAllPages<InventoryItem>('/inventory?sort=expiryDate', token);
+}
+
+export function createInventoryItem(
+  token: string,
+  payload: InventoryPayload,
+): Promise<InventoryItem> {
+  return request<InventoryItem>(
+    '/inventory',
+    { method: 'POST', body: JSON.stringify(payload) },
+    token,
+  );
+}
+
+export function updateInventoryItem(
+  token: string,
+  id: string,
+  payload: InventoryPayload,
+): Promise<InventoryItem> {
+  return request<InventoryItem>(
+    `/inventory/${encodeURIComponent(id)}`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    token,
+  );
+}
+
+export function deleteInventoryItem(token: string, id: string): Promise<void> {
+  return request<void>(
+    `/inventory/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+    token,
+  );
+}
+
+export function fetchListings(
+  token: string,
+  mode: WorkspaceMode,
+): Promise<{ listings: SurplusListing[] }> {
+  const endpoint =
+    mode === 'SELLER'
+      ? '/api/listings/mine'
+      : '/api/listings?sortBy=discountPercentage&sortDirection=DESC';
+  return fetchAllPages<SurplusListing>(endpoint, token).then((listings) => ({
+    listings,
+  }));
+}
+
 export interface CreateListingPayload {
-  title: string;
-  sku: string;
-  category: ListingCategory;
-  description: string;
-  imageUrl: string;
-  unitLabel: string;
+  inventoryItemId: string;
   quantityAvailable: number;
-  minOrderQty: number;
-  originalPrice: number;
-  surplusPrice: number;
-  bestByDate: string;
-  warehouseLocation: string;
+  discountedPrice: number;
+  reason: string;
+  imageUrl?: string | null;
 }
 
 export function createListing(
   token: string,
   payload: CreateListingPayload,
-): Promise<{ listing: SurplusListing }> {
-  return request<{ listing: SurplusListing }>(
+): Promise<SurplusListing> {
+  return request<SurplusListing>(
     '/api/listings',
     {
       method: 'POST',
@@ -361,12 +477,14 @@ export function createListing(
 export function updateListing(
   token: string,
   id: string,
-  payload: Partial<CreateListingPayload> & { status?: ListingStatus },
-): Promise<{ listing: SurplusListing }> {
-  return request<{ listing: SurplusListing }>(
+  payload: Omit<CreateListingPayload, 'inventoryItemId'> & {
+    removeImage?: boolean;
+  },
+): Promise<SurplusListing> {
+  return request<SurplusListing>(
     `/api/listings/${encodeURIComponent(id)}`,
     {
-      method: 'PATCH',
+      method: 'PUT',
       body: JSON.stringify(payload),
     },
     token,
@@ -376,11 +494,26 @@ export function updateListing(
 export function deleteListing(
   token: string,
   id: string,
-): Promise<{ deleted: boolean }> {
-  return request<{ deleted: boolean }>(
+): Promise<void> {
+  return request<void>(
     `/api/listings/${encodeURIComponent(id)}`,
     {
       method: 'DELETE',
+    },
+    token,
+  );
+}
+
+export function updateListingStatus(
+  token: string,
+  id: string,
+  status: Extract<ListingStatus, 'ACTIVE' | 'PAUSED'>,
+): Promise<SurplusListing> {
+  return request<SurplusListing>(
+    `/api/listings/${encodeURIComponent(id)}/status`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
     },
     token,
   );
