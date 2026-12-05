@@ -115,3 +115,57 @@ export interface PurchaseOrder {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface DashboardSummary {
+  totalProducts: number;
+  totalInventoryQuantity: number;
+  totalInventoryItems: number;
+  lowStockItems: number;
+  activeListings: number;
+  expiredListings: number;
+  activeOrders: number;
+  pendingOrders: number;
+  acceptedOrders: number;
+  completedOrders: number;
+  totalSales: number;
+  totalPurchases: number;
+}
+
+export interface DashboardInventorySummary {
+  totalItems: number;
+  totalQuantity: number;
+  activeItems: number;
+  lowStockItems: number;
+  outOfStockItems: number;
+}
+
+export interface DashboardListingSummary {
+  activeListings: number;
+  expiredListings: number;
+  pausedListings: number;
+  soldOutListings: number;
+}
+
+export type DashboardOrderStatus =
+  | 'PENDING'
+  | 'ACCEPTED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'COMPLETED';
+
+export interface DashboardRecentOrder {
+  id: string;
+  role: 'BUYER' | 'SELLER';
+  counterpartyBusinessName: string;
+  status: DashboardOrderStatus;
+  totalAmount: number;
+  createdAt: string;
+}
+
+export interface DashboardRecentOrdersPage {
+  content: DashboardRecentOrder[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}

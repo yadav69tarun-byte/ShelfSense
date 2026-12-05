@@ -2,6 +2,10 @@ import type {
   AuthSession,
   BusinessProfile,
   BusinessType,
+  DashboardInventorySummary,
+  DashboardListingSummary,
+  DashboardRecentOrdersPage,
+  DashboardSummary,
   InventoryItem,
   ListingStatus,
   OrderStatus,
@@ -345,6 +349,43 @@ async function fetchAllPages<T>(endpoint: string, token: string): Promise<T[]> {
   }
 
   return items;
+}
+
+export function fetchDashboardSummary(token: string): Promise<DashboardSummary> {
+  return request<DashboardSummary>('/api/dashboard/summary', {}, token);
+}
+
+export function fetchDashboardInventorySummary(
+  token: string,
+): Promise<DashboardInventorySummary> {
+  return request<DashboardInventorySummary>(
+    '/api/dashboard/inventory-summary',
+    {},
+    token,
+  );
+}
+
+export function fetchDashboardListingSummary(
+  token: string,
+): Promise<DashboardListingSummary> {
+  return request<DashboardListingSummary>(
+    '/api/dashboard/listing-summary',
+    {},
+    token,
+  );
+}
+
+export function fetchDashboardRecentOrders(
+  token: string,
+  page = 0,
+  size = 5,
+): Promise<DashboardRecentOrdersPage> {
+  const query = new URLSearchParams({ page: String(page), size: String(size) });
+  return request<DashboardRecentOrdersPage>(
+    `/api/dashboard/recent-orders?${query.toString()}`,
+    {},
+    token,
+  );
 }
 
 export interface ProductPayload {
