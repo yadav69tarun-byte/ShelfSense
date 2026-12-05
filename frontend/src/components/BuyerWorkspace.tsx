@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Building2,
   ClipboardList,
+  LayoutDashboard,
   Search,
   ShoppingBag,
   Store,
@@ -21,6 +22,7 @@ import type {
   WorkspaceMode,
 } from '../types';
 import { AppShell, NavItem } from './AppShell';
+import { BusinessDashboard } from './BusinessDashboard';
 import { LotImage } from './LotImage';
 import { OrganizationProfilePanel } from './OrganizationProfilePanel';
 import { ListingStatusIndicator, OrderStatusIndicator } from './StatusText';
@@ -50,8 +52,10 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
   onUpdateBusiness,
   onSignOut,
 }) => {
-  const [activeTab, setActiveTab] = useState<'marketplace' | 'orders' | 'profile'>(
-    'marketplace',
+  const [activeTab, setActiveTab] = useState<
+    'dashboard' | 'marketplace' | 'orders' | 'profile'
+  >(
+    'dashboard',
   );
   const [listings, setListings] = useState<SurplusListing[]>([]);
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
@@ -76,6 +80,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
+    if (activeTab !== 'marketplace') return;
     setLoading(true);
     setError(null);
     try {
@@ -88,7 +93,7 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [session.accessToken]);
+  }, [activeTab, session.accessToken]);
 
   useEffect(() => {
     loadData();
@@ -217,6 +222,11 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
 
   const navItems: NavItem[] = [
     {
+      id: 'dashboard',
+      label: 'Dashboard',
+      icon: <LayoutDashboard className="w-4 h-4" aria-hidden="true" />,
+    },
+    {
       id: 'marketplace',
       label: 'Extra Stock Marketplace',
       icon: <Store className="w-4 h-4" aria-hidden="true" />,
@@ -236,11 +246,13 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
   ];
 
   const breadcrumbTitle =
-    activeTab === 'marketplace'
-      ? 'Verified Extra Stock Marketplace'
-      : activeTab === 'orders'
-        ? 'My Bulk Purchase Orders'
-        : 'Organization Profile';
+    activeTab === 'dashboard'
+      ? 'Dashboard'
+      : activeTab === 'marketplace'
+        ? 'Verified Extra Stock Marketplace'
+        : activeTab === 'orders'
+          ? 'My Bulk Purchase Orders'
+          : 'Organization Profile';
 
   const parsedOrderQty = Number.parseFloat(orderQty) || 0;
   const orderPreviewTotal = selectedLot
@@ -256,7 +268,9 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
       business={session.business}
       navItems={navItems}
       activeTab={activeTab}
-      onSelectTab={(id) => setActiveTab(id as 'marketplace' | 'orders' | 'profile')}
+      onSelectTab={(id) =>
+        setActiveTab(id as 'dashboard' | 'marketplace' | 'orders' | 'profile')
+      }
       activeMode="BUYER"
       onSwitchMode={onSwitchMode}
       breadcrumbTitle={breadcrumbTitle}
@@ -275,6 +289,8 @@ export const BuyerWorkspace: React.FC<BuyerWorkspaceProps> = ({
       onSignOut={onSignOut}
     >
       <div className="flex flex-col gap-6">
+        {activeTab === 'dashboard' && <BusinessDashboard session={session} />}
+
         {welcomeNotice && (
           <div className="rounded-md p-4 bg-primary-container text-on-primary-container border border-primary/20 flex items-center justify-between gap-4">
             <span className="text-[14px] leading-[20px] font-medium">

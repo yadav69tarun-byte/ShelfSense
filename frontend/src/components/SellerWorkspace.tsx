@@ -3,6 +3,7 @@ import {
   Building2,
   ClipboardList,
   Edit3,
+  LayoutDashboard,
   Package,
   Pause,
   Play,
@@ -32,6 +33,7 @@ import type {
   WorkspaceMode,
 } from '../types';
 import { AppShell, NavItem } from './AppShell';
+import { BusinessDashboard } from './BusinessDashboard';
 import { LotImage } from './LotImage';
 import { OrganizationProfilePanel } from './OrganizationProfilePanel';
 import { SellerCatalogManager } from './SellerCatalogManager';
@@ -65,8 +67,10 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
   onUpdateBusiness,
   onSignOut,
 }) => {
-  const [activeTab, setActiveTab] = useState<'inventory' | 'orders' | 'profile'>(
-    'inventory',
+  const [activeTab, setActiveTab] = useState<
+    'dashboard' | 'inventory' | 'orders' | 'profile'
+  >(
+    'dashboard',
   );
   const [listings, setListings] = useState<SurplusListing[]>([]);
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
@@ -105,6 +109,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
   }, [selectedImageFile]);
 
   const loadData = useCallback(async () => {
+    if (activeTab !== 'inventory') return;
     setLoading(true);
     setError(null);
     try {
@@ -119,7 +124,7 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [session.accessToken]);
+  }, [activeTab, session.accessToken]);
 
   useEffect(() => {
     loadData();
@@ -386,6 +391,11 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
 
   const navItems: NavItem[] = [
     {
+      id: 'dashboard',
+      label: 'Dashboard',
+      icon: <LayoutDashboard className="w-4 h-4" aria-hidden="true" />,
+    },
+    {
       id: 'inventory',
       label: 'Products, Inventory & Extra Stock Listings',
       icon: <Package className="w-4 h-4" aria-hidden="true" />,
@@ -405,11 +415,13 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
   ];
 
   const breadcrumbTitle =
-    activeTab === 'inventory'
-      ? 'Inventory & Extra Stock Listings'
-      : activeTab === 'orders'
-        ? 'Incoming B2B Orders'
-        : 'Organization Profile';
+    activeTab === 'dashboard'
+      ? 'Dashboard'
+      : activeTab === 'inventory'
+        ? 'Inventory & Extra Stock Listings'
+        : activeTab === 'orders'
+          ? 'Incoming B2B Orders'
+          : 'Organization Profile';
 
   return (
     <AppShell
@@ -417,7 +429,9 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
       business={session.business}
       navItems={navItems}
       activeTab={activeTab}
-      onSelectTab={(id) => setActiveTab(id as 'inventory' | 'orders' | 'profile')}
+      onSelectTab={(id) =>
+        setActiveTab(id as 'dashboard' | 'inventory' | 'orders' | 'profile')
+      }
       activeMode="SELLER"
       onSwitchMode={onSwitchMode}
       breadcrumbTitle={breadcrumbTitle}
@@ -437,6 +451,8 @@ export const SellerWorkspace: React.FC<SellerWorkspaceProps> = ({
       onSignOut={onSignOut}
     >
       <div className="flex flex-col gap-6">
+        {activeTab === 'dashboard' && <BusinessDashboard session={session} />}
+
         {welcomeNotice && (
           <div className="rounded-md p-4 bg-primary-container text-on-primary-container border border-primary/20 flex items-center justify-between gap-4">
             <span className="text-[14px] leading-[20px] font-medium">

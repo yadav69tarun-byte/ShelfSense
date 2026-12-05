@@ -1,6 +1,8 @@
 import React from 'react';
+import { LayoutDashboard } from 'lucide-react';
 import type { AuthSession, BusinessProfile } from '../types';
 import { AppShell } from './AppShell';
+import { BusinessDashboard } from './BusinessDashboard';
 import { OrganizationProfilePanel } from './OrganizationProfilePanel';
 
 interface CapabilityOnboardingProps {
@@ -17,10 +19,16 @@ export const CapabilityOnboarding: React.FC<CapabilityOnboardingProps> = ({
   <AppShell
     user={session.user}
     business={session.business}
-    navItems={[]}
-    activeTab=""
+    navItems={[
+      {
+        id: 'dashboard',
+        label: 'Dashboard',
+        icon: <LayoutDashboard className="w-4 h-4" aria-hidden="true" />,
+      },
+    ]}
+    activeTab="dashboard"
     activeMode={null}
-    breadcrumbTitle="Welcome"
+    breadcrumbTitle="Dashboard"
     onSignOut={onSignOut}
   >
     <div className="max-w-4xl flex flex-col gap-6">
@@ -34,6 +42,8 @@ export const CapabilityOnboarding: React.FC<CapabilityOnboardingProps> = ({
           keep them disabled until you are ready.
         </p>
       </section>
+
+      <BusinessDashboard session={session} />
 
       <OrganizationProfilePanel
         accessToken={session.accessToken}
