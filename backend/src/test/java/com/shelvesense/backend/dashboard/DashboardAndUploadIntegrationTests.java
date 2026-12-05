@@ -78,6 +78,37 @@ class DashboardAndUploadIntegrationTests {
         mockMvc.perform(get("/api/dashboard/summary")).andExpect(status().isUnauthorized());
         Identity seller = register("dashboard-seller", "Dashboard Seller", true, true);
         Identity buyer = register("dashboard-buyer", "Dashboard Buyer", true, false);
+        Identity inactive = register("dashboard-inactive", "Inactive Business", false, false);
+
+        mockMvc.perform(get("/api/dashboard/summary")
+                        .header("Authorization", bearer(inactive.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalProducts").value(0))
+                .andExpect(jsonPath("$.data.totalInventoryQuantity").value(0))
+                .andExpect(jsonPath("$.data.activeListings").value(0))
+                .andExpect(jsonPath("$.data.activeOrders").value(0))
+                .andExpect(jsonPath("$.data.totalSales").value(0))
+                .andExpect(jsonPath("$.data.totalPurchases").value(0));
+        mockMvc.perform(get("/api/dashboard/inventory-summary")
+                        .header("Authorization", bearer(inactive.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalItems").value(0))
+                .andExpect(jsonPath("$.data.totalQuantity").value(0))
+                .andExpect(jsonPath("$.data.activeItems").value(0))
+                .andExpect(jsonPath("$.data.lowStockItems").value(0))
+                .andExpect(jsonPath("$.data.outOfStockItems").value(0));
+        mockMvc.perform(get("/api/dashboard/listing-summary")
+                        .header("Authorization", bearer(inactive.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.activeListings").value(0))
+                .andExpect(jsonPath("$.data.pausedListings").value(0))
+                .andExpect(jsonPath("$.data.expiredListings").value(0))
+                .andExpect(jsonPath("$.data.soldOutListings").value(0));
+        mockMvc.perform(get("/api/dashboard/recent-orders")
+                        .header("Authorization", bearer(inactive.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(0))
+                .andExpect(jsonPath("$.data.content.length()").value(0));
 
         String imageUrl = uploadPng(seller);
         MvcResult product = mockMvc.perform(post("/products")
@@ -143,6 +174,43 @@ class DashboardAndUploadIntegrationTests {
 
         String acceptedOrder = placeOrder(buyer, listingId, "2");
         placeOrder(buyer, listingId, "1");
+        Identity supplier = register(
+                "dashboard-supplier",
+                "Dashboard Supplier",
+                false,
+                true
+        );
+        MvcResult supplierProduct = mockMvc.perform(post("/products")
+                        .header("Authorization", bearer(supplier.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Supplier Oats\",\"category\":\"Grains\","
+                                + "\"description\":\"Supplier test\",\"unit\":\"KG\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        MvcResult supplierInventory = mockMvc.perform(post("/inventory")
+                        .header("Authorization", bearer(supplier.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(inventoryJson(value(supplierProduct, "id"), "8")))
+                .andExpect(status().isCreated())
+                .andReturn();
+        MvcResult supplierListing = mockMvc.perform(post("/api/listings")
+                        .header("Authorization", bearer(supplier.accessToken()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"inventoryItemId\":\"" + value(supplierInventory, "id")
+                                + "\",\"quantityAvailable\":8,\"discountedPrice\":5.00,"
+                                + "\"reason\":\"EXCESS_STOCK\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String purchaseOrder = placeOrder(
+                seller,
+                value(supplierListing, "id"),
+                "1"
+        );
+        mockMvc.perform(post("/api/orders/" + purchaseOrder + "/accept")
+                        .header("Authorization", bearer(supplier.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACCEPTED"));
+
         mockMvc.perform(get("/api/dashboard/summary")
                         .header("Authorization", bearer(seller.accessToken())))
                 .andExpect(status().isOk())
@@ -152,7 +220,9 @@ class DashboardAndUploadIntegrationTests {
                 .andExpect(jsonPath("$.data.lowStockItems").value(1))
                 .andExpect(jsonPath("$.data.activeListings").value(1))
                 .andExpect(jsonPath("$.data.pendingOrders").value(2))
-                .andExpect(jsonPath("$.data.activeOrders").value(2))
+                .andExpect(jsonPath("$.data.acceptedOrders").value(1))
+                .andExpect(jsonPath("$.data.activeOrders").value(3))
+                .andExpect(jsonPath("$.data.totalPurchases").value(5))
                 .andExpect(jsonPath("$.data.totalSales").value(0));
         mockMvc.perform(get("/api/dashboard/inventory-summary")
                         .header("Authorization", bearer(seller.accessToken())))
@@ -162,9 +232,46 @@ class DashboardAndUploadIntegrationTests {
                         .header("Authorization", bearer(seller.accessToken()))
                         .param("page", "0").param("size", "1"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(3))
+                .andExpect(jsonPath("$.data.totalPages").value(3))
+                .andExpect(jsonPath("$.data.content.length()").value(1));
+        MvcResult sellerRecentOrders = mockMvc.perform(get("/api/dashboard/recent-orders")
+                        .header("Authorization", bearer(seller.accessToken()))
+                        .param("page", "0").param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(3))
+                .andReturn();
+        assertThat(sellerRecentOrders.getResponse().getContentAsString())
+                .contains("\"role\":\"BUYER\"", "\"role\":\"SELLER\"");
+        mockMvc.perform(get("/api/dashboard/recent-orders")
+                        .header("Authorization", bearer(buyer.accessToken()))
+                        .param("page", "0").param("size", "1"))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(2))
                 .andExpect(jsonPath("$.data.totalPages").value(2))
-                .andExpect(jsonPath("$.data.content.length()").value(1));
+                .andExpect(jsonPath("$.data.content[0].role").value("BUYER"));
+        mockMvc.perform(get("/api/dashboard/inventory-summary")
+                        .header("Authorization", bearer(buyer.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalItems").value(0))
+                .andExpect(jsonPath("$.data.totalQuantity").value(0));
+        mockMvc.perform(get("/api/dashboard/listing-summary")
+                        .header("Authorization", bearer(buyer.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.activeListings").value(0))
+                .andExpect(jsonPath("$.data.pausedListings").value(0));
+        mockMvc.perform(get("/api/dashboard/summary")
+                        .header("Authorization", bearer(inactive.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalProducts").value(0))
+                .andExpect(jsonPath("$.data.totalInventoryQuantity").value(0))
+                .andExpect(jsonPath("$.data.activeListings").value(0))
+                .andExpect(jsonPath("$.data.pendingOrders").value(0))
+                .andExpect(jsonPath("$.data.totalPurchases").value(0));
+        mockMvc.perform(get("/api/dashboard/recent-orders")
+                        .header("Authorization", bearer(inactive.accessToken())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(0));
 
         mockMvc.perform(post("/api/orders/" + acceptedOrder + "/accept")
                         .header("Authorization", bearer(seller.accessToken())))
@@ -175,8 +282,8 @@ class DashboardAndUploadIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalInventoryQuantity").value(6))
                 .andExpect(jsonPath("$.data.pendingOrders").value(1))
-                .andExpect(jsonPath("$.data.acceptedOrders").value(1))
-                .andExpect(jsonPath("$.data.activeOrders").value(2))
+                .andExpect(jsonPath("$.data.acceptedOrders").value(2))
+                .andExpect(jsonPath("$.data.activeOrders").value(3))
                 .andExpect(jsonPath("$.data.totalSales").value(10));
         mockMvc.perform(get("/api/dashboard/summary")
                         .header("Authorization", bearer(buyer.accessToken())))
@@ -192,7 +299,7 @@ class DashboardAndUploadIntegrationTests {
                         .header("Authorization", bearer(seller.accessToken())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.completedOrders").value(1))
-                .andExpect(jsonPath("$.data.activeOrders").value(1));
+                .andExpect(jsonPath("$.data.activeOrders").value(2));
         jdbcTemplate.update(
                 "update surplus_listings set expiry_date = ? where id = ?",
                 LocalDate.now().minusDays(1),
